@@ -56,8 +56,14 @@
   };
   const pip = (s, x, y, z) => `<use href="#s${s}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"${y > 72 ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
+  // Готовые картинки карт (пропорции 2:3). Добавьте файл в public/cards и строку сюда.
+  const CARDIMG = { '1-6': 'cards/king_hearts.webp' };
+  const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
+  try { Object.values(CARDIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
   function card(s, r, o) {
     o = o || {};
+    const im = CARDIMG[s + '-' + r];
+    if (im) return `<svg class="cd s${s}${isRed(s) ? ' red' : ''} img${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${RL[r]}${SU[s]}"><image href="${im}" x="${KX}" y="0" width="${100 * KS}" height="140" preserveAspectRatio="xMidYMid meet"/></svg>`;
     const lab = RL[r], face = r >= 4 && r <= 6, big = lab.length > 1;
     const idx = `<text class="ix" x="14" y="${big ? 24 : 25}" text-anchor="middle" font-size="${big ? 19 : 24}">${lab}</text><use href="#s${s}" x="6" y="30" width="16" height="16"/>`;
     let body = '';
@@ -71,14 +77,14 @@
         `<circle cx="${cx}" cy="${cy + (s === 3 ? 2 : 0)}" r="1.3" fill="#f0d98a"/>`;
     }
     else body = PIPS[r === 7 ? 7 : r].map(p => pip(s, p[0] + 3, p[1], 19)).join('');
-    return `<svg class="cd s${s}${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${body}${idx}<g transform="rotate(180 50 70)">${idx}</g></svg>`;
+    return `<svg class="cd s${s}${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${body}${idx}<g transform="rotate(180 50 70)">${idx}</g></g></svg>`;
   }
   function back(cls) {
     const sm = (n, x, y) => `<use href="#s${n}" class="bks" x="${x - 5}" y="${y - 5}" width="10" height="10"/>`;
-    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/>` +
+    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/>` +
       `<g class="bke" fill="none" stroke-width=".7"><path d="M14 22Q14 14 22 14M86 22Q86 14 78 14M14 118Q14 126 22 126M86 118Q86 126 78 126"/></g><use href="#st8" class="bks" x="12" y="12" width="7" height="7"/><use href="#st8" class="bks" x="81" y="12" width="7" height="7"/><use href="#st8" class="bks" x="12" y="121" width="7" height="7"/><use href="#st8" class="bks" x="81" y="121" width="7" height="7"/>` +
       `<g transform="translate(50 70)"><path class="bke" d="M0 -40L14 -24L0 -8L-14 -24Z M0 40L14 24L0 8L-14 24Z" fill="none" stroke-width=".7" opacity=".8"/><circle class="bkc" r="22"/><circle class="bke" r="22" fill="none"/><circle class="bke" r="18.5" fill="none" stroke-width=".6"/><text class="bkt" y="9.5" text-anchor="middle" font-size="27">Б</text></g>` +
-      sm(0, 50, 36) + sm(1, 24, 70) + sm(3, 76, 70) + sm(2, 50, 104) + `</svg>`;
+      sm(0, 50, 36) + sm(1, 24, 70) + sm(3, 76, 70) + sm(2, 50, 104) + `</g></svg>`;
   }
   const CR = ['s0', 's1', 's2', 's3', 'st8', 'crw', 'mn', 's0', 's1', 's2', 's3', 'st8'];
   const crest = n => `<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><use href="#${CR[n % CR.length]}"/></svg>`;
