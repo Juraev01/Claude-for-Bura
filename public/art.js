@@ -16,7 +16,7 @@
 <symbol id="mn" viewBox="0 0 24 24"><path d="M15.5 2.5a9.5 9.5 0 1 0 6 16.9A8 8 0 0 1 15.5 2.5z" fill="currentColor"/></symbol>
 <pattern id="bk8" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M3.5 3.5H14.5V14.5H3.5ZM9 1.2L16.8 9L9 16.8L1.2 9Z" fill="none" stroke="#e8c877" stroke-opacity=".5" stroke-width=".55"/><circle cx="9" cy="9" r="1.1" fill="#e8c877" fill-opacity=".55"/></pattern>
 <linearGradient id="trg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbea"/><stop offset=".6" stop-color="#f6e6ad"/><stop offset="1" stop-color="#ead594"/></linearGradient>
-<linearGradient id="pap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f7edd6"/><stop offset="1" stop-color="#ebdcb9"/></linearGradient>
+<linearGradient id="pap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcf2da"/><stop offset=".55" stop-color="#f8e9cc"/><stop offset="1" stop-color="#f1dfba"/></linearGradient>
 <pattern id="bkp" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H9M0 0V9" stroke="#e8c877" stroke-opacity=".3" stroke-width=".55" fill="none"/></pattern>
 </defs></svg>`;
   // контурные копии мастей для ажурной отделки тузов
@@ -57,7 +57,11 @@
   const pip = (s, x, y, z) => `<use href="#s${s}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"${y > 72 ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
   // Готовые картинки карт (пропорции 2:3). Добавьте файл в public/cards и строку сюда.
-  const CARDIMG = { '0-6': 'cards/king_spades.webp', '1-6': 'cards/king_hearts.webp', '2-6': 'cards/king_diamonds.webp', '3-6': 'cards/king_clubs.webp' };
+  const CARDIMG = {
+    '0-8': 'cards/ace_spades.webp', '1-8': 'cards/ace_hearts.webp', '2-8': 'cards/ace_diamonds.webp', '3-8': 'cards/ace_clubs.webp',
+    '0-6': 'cards/king_spades.webp', '1-6': 'cards/king_hearts.webp', '2-6': 'cards/king_diamonds.webp', '3-6': 'cards/king_clubs.webp',
+    '0-5': 'cards/queen_spades.webp', '1-5': 'cards/queen_hearts.webp', '2-5': 'cards/queen_diamonds.webp', '3-5': 'cards/queen_clubs.webp'
+  };
   const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
   try { Object.values(CARDIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
   function card(s, r, o) {
