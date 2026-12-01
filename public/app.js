@@ -17,8 +17,15 @@ function rep(e) { try { console.error(e); if (errN++ > 5) return; fetch('/log', 
 addEventListener('error', e => rep(e.error || e.message)); addEventListener('unhandledrejection', e => rep(e.reason));
 
 $('#defs').innerHTML = Art.DEFS;
+// ---------- Telegram Mini App ----------
+const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined && (Telegram.WebApp.platform && Telegram.WebApp.platform !== 'unknown' || Telegram.WebApp.initData) ? Telegram.WebApp : null;
+const TG_LINK = 'https://t.me/KozelBuraBot/play';
+const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
+tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
+const tgStart = () => { const p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; return typeof p === 'string' && /^[A-Za-z0-9]{3,8}$/.test(p) ? p.toUpperCase() : null; };
 let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: 'g:0', st: {} };
 if (!/^(g:\d+|data:)/.test(P.ava || '')) P.ava = 'g:0';
+tg(w => { const u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name && (!P.name || P.name === 'Игрок')) { P.name = String(u.first_name).slice(0, 16); ls.set('bk_pf', P); } });
 if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P.xp = 0;
 const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
@@ -29,7 +36,8 @@ document.body.dataset.th = ST.th;
 const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><span class="av g${n % 8} ${cls || ''}">${Art.crest(n)}</span></span>`; };
 
 // ---------- экраны ----------
-function scr(n) { ['home', 'join', 'lobby'].forEach(x => $('#' + x).hidden = x !== n); $('#gw').hidden = n !== 'game'; closeM(); }
+function tgNav(n) { tg(w => { if (n === 'home') { w.BackButton.hide(); w.disableClosingConfirmation && w.disableClosingConfirmation(); } else { w.BackButton.show(); if (n === 'game') w.enableClosingConfirmation && w.enableClosingConfirmation(); } }); }
+function scr(n) { tgNav(n); ['home', 'join', 'lobby'].forEach(x => $('#' + x).hidden = x !== n); $('#gw').hidden = n !== 'game'; closeM(); }
 function fit() { const s = Math.min(innerWidth / 390, innerHeight / 780); $('#st').style.transform = `translate(-50%,-50%) scale(${s})`; }
 addEventListener('resize', fit); addEventListener('orientationchange', fit);
 function sceneUI() {
@@ -249,7 +257,8 @@ $('#lbS').onclick = e => {
 $('#lbGo').onclick = () => S && S.role === 'host' && hostStart();
 $('#lbBack').onclick = () => { if (S && S.role === 'guest') Net.send({ t: 'leave' }); if (S && S.role === 'host') Net.send({ t: 'close' }); endSession(); history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };
 $('#lbShare').onclick = async () => {
-  const url = location.origin + location.pathname + '#r=' + S.code, text = 'Сыграем в Бур-козёл? Заходи: ';
+  const url = TG ? TG_LINK + '?startapp=' + S.code : location.origin + location.pathname + '#r=' + S.code, text = 'Сыграем в Бур-козёл? Заходи: ';
+  if (TG) { tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text))); return; }
   try { if (navigator.share) { await navigator.share({ title: 'Бур-козёл', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); } catch (e) { prompt('Скопируйте ссылку', url); }
 };
@@ -428,7 +437,9 @@ $$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if 
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };
+tg(w => w.BackButton.onClick(() => { if (!$('#md').firstChild && S) { if (S.role === 'local' || $('#gw').hidden === false) gameMenuM(); else $('#lbBack').click(); } else if ($('#md').firstChild) closeM(); else $('#jmenu').click(); }));
 function route() {
+  if (!location.hash && tgStart() && !S && !route.tg) { route.tg = 1; location.hash = '#r=' + tgStart(); return; }
   const m = /^#r=([A-Za-z0-9]{3,8})$/.exec(location.hash);
   if (m && (!S || S.code !== m[1].toUpperCase())) { if (S) endSession(); scr('join'); $('#jc').textContent = m[1].toUpperCase(); $('#jm').textContent = ''; const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === m[1].toUpperCase()) startGuest(r.code); }
   else if (!m && !S) { scr('home'); homeUI(); }
