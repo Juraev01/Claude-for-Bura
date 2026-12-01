@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000, ADMIN_KEY = process.env.ADMIN_KEY || '';
-const PUB = path.join(__dirname, 'public'), DATA = path.join(__dirname, 'data');
+const PUB = path.join(__dirname, 'public'), DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 try { fs.mkdirSync(DATA, { recursive: true }); } catch (e) {}
 const FB = path.join(DATA, 'feedback.jsonl'), LG = path.join(DATA, 'log.jsonl');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
@@ -163,3 +163,9 @@ setInterval(() => {
 }, 25e3).unref();
 
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
+// мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
+process.on('SIGTERM', () => {
+  console.log('SIGTERM: closing');
+  wss.clients.forEach(w => { try { w.close(1012, 'restart'); } catch (e) {} });
+  server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref();
+});
