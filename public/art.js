@@ -60,6 +60,7 @@
   const CARDIMG = {
     '0-8': 'cards/ace_spades.webp', '1-8': 'cards/ace_hearts.webp', '2-8': 'cards/ace_diamonds.webp', '3-8': 'cards/ace_clubs.webp',
     '0-6': 'cards/king_spades.webp', '1-6': 'cards/king_hearts.webp', '2-6': 'cards/king_diamonds.webp', '3-6': 'cards/king_clubs.webp',
+    '0-7': 'cards/ten_spades.webp', '1-7': 'cards/ten_hearts.webp', '2-7': 'cards/ten_diamonds.webp', '3-7': 'cards/ten_clubs.webp',
     '0-5': 'cards/queen_spades.webp', '1-5': 'cards/queen_hearts.webp', '2-5': 'cards/queen_diamonds.webp', '3-5': 'cards/queen_clubs.webp'
   };
   const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
