@@ -11,7 +11,7 @@ const BASE = 'http://localhost:3111';
   const v_hasOthers = v => v.hands !== undefined || v.taken !== undefined;
   const host = await mk('host'); await host.goto(BASE + '/?fast');
   await host.evaluate(() => localStorage.setItem('bk_st', JSON.stringify({ th: 'ruby', thr: 6, redeal: true }))); await host.reload();
-  await host.click('[data-m=teams][data-k=net]'); await host.waitForFunction(() => /^[A-Z0-9]{5}$/.test(document.querySelector('#lbC').textContent), null, { timeout: 8000 });
+  await host.evaluate(() => document.querySelector('#bFriends').click()); await host.waitForTimeout(200); await host.click('#md [data-m=teams]'); await host.waitForFunction(() => /^[A-Z0-9]{5}$/.test(document.querySelector('#lbC').textContent), null, { timeout: 8000 });
   const code = await host.textContent('#lbC'); console.log('code', code);
   const gs = [];
   for (let i = 1; i <= 3; i++) { const g = await mk('g' + i); await g.goto(`${BASE}/?fast#r=${code}`); await g.evaluate(n => { localStorage.setItem('bk_pf', JSON.stringify({ name: 'Гость' + n, ava: '🐻', st: {} })); }, i); await g.reload(); await g.click('#jgo'); gs.push(g); await g.waitForTimeout(400); }

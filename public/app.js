@@ -19,6 +19,9 @@ addEventListener('error', e => rep(e.error || e.message)); addEventListener('unh
 $('#defs').innerHTML = Art.DEFS;
 let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: 'g:0', st: {} };
 if (!/^(g:\d+|data:)/.test(P.ava || '')) P.ava = 'g:0';
+if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P.xp = 0;
+const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
+const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
@@ -29,13 +32,33 @@ const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) retur
 function scr(n) { ['home', 'join', 'lobby'].forEach(x => $('#' + x).hidden = x !== n); $('#gw').hidden = n !== 'game'; closeM(); }
 function fit() { const s = Math.min(innerWidth / 390, innerHeight / 780); $('#st').style.transform = `translate(-50%,-50%) scale(${s})`; }
 addEventListener('resize', fit); addEventListener('orientationchange', fit);
-function fanUI() { const f = $('#fan'); if (f.dataset.d) return; f.dataset.d = 1; const rot = [-27, -9, 9, 27], suits = [0, 1, 3, 2]; f.innerHTML = '<svg class="halo" viewBox="0 0 24 24"><use href="#st8"/></svg>' + rot.map((r, i) => `<div class="fc" style="transform:translateX(-50%) rotate(${r}deg)">${Art.card(suits[i], 8)}</div>`).join(''); }
+function sceneUI() {
+  const sc = $('#scene'); if (sc.dataset.d) return; sc.dataset.d = 1;
+  const folds = (id, a, b) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="30" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="${a}"/><stop offset=".35" stop-color="${b}"/><stop offset=".7" stop-color="${a}"/><stop offset="1" stop-color="${a}"/></linearGradient>`;
+  const tassel = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-4 0h8l2 30h-12z" fill="url(#cg2)"/><circle cy="-2" r="7" fill="url(#cg2)" stroke="#6e4f12" stroke-width=".8"/><path d="M-6 30h12v26h-12z" fill="url(#cg2)" opacity=".85"/></g>`;
+  sc.innerHTML = `<svg class="bg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><defs>${folds('fg', '#0d3526', '#1f7551')}${folds('fr', '#45101b', '#a02f42')}
+  <linearGradient id="cg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset=".6" stop-color="#d4ab4e"/><stop offset="1" stop-color="#8f6c24"/></linearGradient>
+  <radialGradient id="bgl" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#27795c" stop-opacity=".55"/><stop offset="1" stop-color="#0a1620" stop-opacity="0"/></radialGradient>
+  <linearGradient id="tw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4220"/><stop offset=".5" stop-color="#4b2410"/><stop offset="1" stop-color="#2a1208"/></linearGradient>
+  <filter id="gr2" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".008 .35" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 .12  0 0 0 0 .05  0 0 0 0 .02  0 0 0 1.6 -.5"/></filter>
+  <linearGradient id="fd" x1="0" y1="0" x2="0" y2="1"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient></defs>
+  <rect width="390" height="844" fill="#0a1620"/><rect width="390" height="844" fill="url(#bgl)"/>
+  <path d="M0 0H118C104 150 134 330 100 520L0 560Z" fill="url(#fg)"/><path d="M0 0H118C104 150 134 330 100 520L0 560Z" fill="url(#fd)" opacity=".7"/>
+  <path d="M390 0H272C286 150 256 330 290 520L390 560Z" fill="url(#fr)"/><path d="M390 0H272C286 150 256 330 290 520L390 560Z" fill="url(#fd)" opacity=".7"/>
+  <path d="M0 40H110" stroke="url(#cg2)" stroke-width="5" opacity="0"/>${tassel(84, 480)}${tassel(306, 480)}
+  <path d="M0 540Q195 500 390 540V844H0Z" fill="url(#tw)"/><path d="M0 540Q195 500 390 540V844H0Z" filter="url(#gr2)"/><path d="M0 540Q195 500 390 540" fill="none" stroke="#d4a45a" stroke-opacity=".5" stroke-width="1.5"/>
+  <rect width="390" height="844" fill="#000" opacity=".25"/></svg>`;
+  const fl = [[-22, 130, -24, 3, 0, 8], [338, 60, 22, 1, 4, 8], [330, 520, 16, 2, 8, 6], [-14, 600, -12, 0, 8, 6], [-16, 400, -28, 1, 4, 8], [350, 290, 24, 3, 6, 8]];
+  const ids = [[0, 8], [1, 6], [2, 7], [3, 4], [1, 8], [0, 5]];
+  fl.forEach((f, i) => { const d = document.createElement('div'); d.className = 'fl'; d.style.cssText = `left:${f[0]}px;top:${f[1]}px;width:56px;height:79px;transform:rotate(${f[2]}deg)`; d.innerHTML = Art.card(ids[i][0], ids[i][1]); sc.appendChild(d); });
+  [[40, 690, 34], [64, 722, 30], [300, 700, 36], [338, 670, 30], [270, 738, 30]].forEach(c => { const d = document.createElement('div'); d.className = 'fl'; d.style.cssText = `left:${c[0]}px;top:${c[1]}px;width:${c[2]}px;height:${c[2]}px`; d.innerHTML = '<svg viewBox="0 0 32 32" width="100%" height="100%"><use href="#coin"/></svg>'; sc.appendChild(d); });
+}
 function homeUI() {
-  fanUI();
-  $('#meAv').innerHTML = avH(P.ava, 'lg');
-  $('#meN').textContent = P.name;
-  const t = Object.values(P.st).reduce((a, x) => [a[0] + x.g, a[1] + x.w], [0, 0]);
-  $('#meS').textContent = t[0] ? `Игр: ${t[0]} · Побед: ${t[1]}` : 'Профиль и статистика';
+  sceneUI();
+  $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
+  $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
+  $('#meT').innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#f6e3a2"><use href="#crw"/></svg>${wins() * 25}`;
+  $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 1800); }
 
@@ -242,7 +265,7 @@ function gotView(v) {
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
   render(v, sweep);
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; if (v.over && v.over.winners.includes(v.me)) k.w++; savP(); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; S.reward = won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; P.xp += S.reward[1]; savP(); }
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -267,7 +290,7 @@ function render(v, sweep) {
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="med${Art.isRed(v.trump) ? ' red' : ''}" title="Козырь"><svg viewBox="0 0 24 24"><use href="#s${v.trump}"/></svg></div>`;
-  $('#inf').innerHTML = `<b>Партия ${v.round}</b><span class="s">до ${v.thr} штрафных</span>` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
+  $('#inf').innerHTML = `<b>Партия ${v.round}</b>До ${v.thr} штрафных<br>Козырь ${Art.suit(v.trump, 13)} ${['пики', 'червы', 'бубны', 'трефы'][v.trump]}` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
@@ -282,7 +305,7 @@ function render(v, sweep) {
   const hand = v.hand.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const keys = new Set(hand.map(c => c[0] * 9 + c[1]));
   S.sel = new Set([...S.sel].filter(k => keys.has(k)));
-  $('#hand').innerHTML = hand.map(c => { const k = c[0] * 9 + c[1]; return `<button class="hc${S.sel.has(k) ? ' on' : ''}" data-k="${k}" data-new="${S.prevHand.has(k) ? 0 : 1}" aria-label="${Art.RL[c[1]]}${Art.SU[c[0]]}">${Art.card(c[0], c[1], { tr: c[0] === v.trump })}</button>`; }).join('');
+  $('#hand').innerHTML = hand.map((c, i) => { const k = c[0] * 9 + c[1], m = i - (hand.length - 1) / 2; return `<button class="hc${S.sel.has(k) ? ' on' : ''}" style="--r:${(m * 3.2).toFixed(1)}deg;--y:${(m * m * 2.2).toFixed(1)}px" data-k="${k}" data-new="${S.prevHand.has(k) ? 0 : 1}" aria-label="${Art.RL[c[1]]}${Art.SU[c[0]]}">${Art.card(c[0], c[1], { tr: c[0] === v.trump })}</button>`; }).join('');
   const nw = $$('#hand .hc[data-new="1"]'); nw.forEach((el, i) => el.animate([{ transform: 'translate(-170px,-440px) rotate(-25deg) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: i * 90, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }));
   S.prevHand = keys;
   // статус и кнопка
@@ -339,7 +362,7 @@ function finale(v) {
   const win = v.over && v.over.winners.includes(v.me);
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
   openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div><p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div style="font-size:54px;margin:8px 0">${win ? '🏆' : '🎴'}</div>` +
-    (S.role === 'guest' ? '<p class="hint">Хозяин комнаты может начать новую игру</p>' : '<button class="btn g" id="again" style="width:100%;margin-bottom:10px">Играть ещё</button>') + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
+    `<p style="color:var(--gold2);margin:0 0 10px">+${S.reward ? S.reward[0] : 0} монет · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<p class="hint">Хозяин комнаты может начать новую игру</p>' : '<button class="btn g" id="again" style="width:100%;margin-bottom:10px">Играть ещё</button>') + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) a.onclick = () => { closeM(); newGame(); sendGo(); pushAll(); };
   $('#tomenu').onclick = leave;
 }
@@ -376,9 +399,32 @@ function feedbackM() {
 }
 function gameMenuM() { openM(`<div class="sheet"><h2 class="gold">Меню</h2><button class="btn g" id="r1" style="width:100%;margin-bottom:10px">Продолжить</button><button class="btn o" id="r2" style="width:100%;margin-bottom:10px">Настройки</button><button class="btn o" id="r3" style="width:100%">Выйти в меню</button></div>`, 'gm'); $('#r1').onclick = closeM; $('#r2').onclick = settingsM; $('#r3').onclick = leave; }
 
+const MD = [['duel', 'Дуэль', 'Один на один', '<circle cx="32" cy="32" r="17" fill="#0e3a30" stroke="#c9a14a" stroke-width="1.5"/><circle cx="32" cy="9" r="6" fill="#ecd08a"/><circle cx="32" cy="55" r="6" fill="#ecd08a"/>'],
+  ['ffa', 'Втроём', 'Каждый сам за себя', '<circle cx="32" cy="32" r="17" fill="#0e3a30" stroke="#c9a14a" stroke-width="1.5"/><circle cx="32" cy="9" r="6" fill="#ecd08a"/><circle cx="52" cy="43" r="6" fill="#ecd08a"/><circle cx="12" cy="43" r="6" fill="#ecd08a"/>'],
+  ['teams', 'Парами 2×2', 'Напарник сидит напротив', '<circle cx="32" cy="32" r="17" fill="#0e3a30" stroke="#c9a14a" stroke-width="1.5"/><circle cx="32" cy="9" r="6" fill="#ecd08a"/><circle cx="32" cy="55" r="6" fill="#ecd08a"/><circle cx="9" cy="32" r="6" fill="#b9c6dc"/><circle cx="55" cy="32" r="6" fill="#b9c6dc"/>']];
+function modeM(kind) {
+  const net = kind === 'net';
+  openM(`<div class="sheet"><h2 class="gold">${net ? 'Игра с друзьями' : 'Игра с ботами'}</h2>${MD.map(m => `<button class="mrow" data-m="${m[0]}"><svg class="tb" viewBox="0 0 64 64">${m[3]}</svg><span><b>${m[1]}</b><small>${m[2]}${net ? ' · до ' + MODES[m[0]].n + ' игроков' : ''}</small></span></button>`).join('')}${net ? '<div class="codein"><input type="text" id="cin" maxlength="6" placeholder="КОД КОМНАТЫ"><button class="btn g" id="cgo">Войти</button></div>' : ''}<button class="btn o" id="no" style="width:100%;margin-top:14px">Закрыть</button></div>`, 'mode');
+  $('#no').onclick = closeM;
+  $$('#md .mrow').forEach(b => b.onclick = () => { const m = b.dataset.m; closeM(); net ? startHostNet(m) : startLocal(m); });
+  if (net) $('#cgo').onclick = () => { const c = $('#cin').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,8}$/.test(c)) { closeM(); location.hash = '#r=' + c; route(); } else toast('Введите код из 5 символов'); };
+}
+function rulesM() {
+  const pc = [[0, 8, 11], [0, 7, 10], [0, 6, 4], [0, 5, 3], [0, 4, 2]];
+  openM(`<div class="sheet ru"><h2 class="gold">Правила</h2>
+  <p>В колоде 36 карт, у каждого по 4. Открытая карта колоды задаёт козырь. Побеждает тот, кто набирает больше очков во взятках.</p>
+  <h4>Очки карт</h4><div class="pts">${pc.map(c => `<div><div class="c">${Art.card(c[0], c[1])}</div><b>${c[2]}</b></div>`).join('')}</div><p>Шестёрки, семёрки, восьмёрки и девятки очков не дают. Всего в колоде 120 очков.</p>
+  <h4>Ход</h4><p>Ходящий кладёт от одной до четырёх карт одной масти. Остальные кладут столько же карт. Карта бьёт карту той же масти, если она старше, а козырь бьёт любую не козырную. Если ответ не бьёт, карты кладутся рубашкой вверх. Взятку берёт тот, чья выкладка сильнее, и ходит следующим.</p>
+  <h4>Комбинации</h4><table><tr><td>Бура: четыре козыря</td><td>старшая</td></tr><tr><td>4 конца: четыре десятки или туза, есть козырь</td><td></td></tr><tr><td>Молодка: четыре карты одной не козырной масти</td><td></td></tr><tr><td>Москва: четыре туза</td><td>младшая</td></tr></table><p>Комбинация вскрывается сразу и забирает взятку.</p>
+  <h4>Штрафы за партию</h4><table><tr><td>60 очков и больше</td><td>0</td></tr><tr><td>31–59</td><td>2</td></tr><tr><td>1–30</td><td>4</td></tr><tr><td>0 очков, но были взятки</td><td>4</td></tr><tr><td>Ни одной взятки</td><td>6</td></tr></table>
+  <p>Ничья 60:60 называется «яйца». Штрафы следующей партии удваиваются, а три яйца подряд сгорают. Игру проигрывает тот, кто первым дошёл до лимита штрафов. Втроём нужно 40 очков вместо 60, а набравший лимит выбывает. Парами очки напарников складываются.</p>
+  <button class="btn g" id="ok" style="width:100%;margin-top:14px">Понятно</button></div>`, 'rules');
+  $('#ok').onclick = closeM;
+}
 // ---------- запуск ----------
-$$('[data-m]').forEach(b => b.onclick = () => { const m = b.dataset.m; if (b.dataset.k === 'bots') startLocal(m); else startHostNet(m); });
-$('#meBtn').onclick = profileM; $('#bSet').onclick = settingsM; $('#bFb').onclick = feedbackM;
+$('#meBtn').onclick = profileM; $('#bProf').onclick = profileM; $('#bFb').onclick = feedbackM;
+$('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
+$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') modeM('net'); else if (t === 'rules') rulesM(); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };
