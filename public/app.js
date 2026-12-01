@@ -19,7 +19,7 @@ addEventListener('error', e => rep(e.error || e.message)); addEventListener('unh
 $('#defs').innerHTML = Art.DEFS;
 // ---------- Telegram Mini App ----------
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined && (Telegram.WebApp.platform && Telegram.WebApp.platform !== 'unknown' || Telegram.WebApp.initData) ? Telegram.WebApp : null;
-const TG_LINK = 'https://t.me/KozelBuraBot/play';
+const TG_LINK = 'https://t.me/KozelBuraBot/Bura';
 const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
 tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
 const tgStart = () => { const p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; return typeof p === 'string' && /^[A-Za-z0-9]{3,8}$/.test(p) ? p.toUpperCase() : null; };
