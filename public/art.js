@@ -57,7 +57,7 @@
   const pip = (s, x, y, z) => `<use href="#s${s}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"${y > 72 ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
   // Готовые картинки карт (пропорции 2:3). Добавьте файл в public/cards и строку сюда.
-  const CARDIMG = { '1-6': 'cards/king_hearts.webp' };
+  const CARDIMG = { '0-6': 'cards/king_spades.webp', '1-6': 'cards/king_hearts.webp', '2-6': 'cards/king_diamonds.webp', '3-6': 'cards/king_clubs.webp' };
   const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
   try { Object.values(CARDIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
   function card(s, r, o) {
