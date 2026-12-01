@@ -1,7 +1,7 @@
 # Бур-козёл v2 — как обновить на Replit
 
 1. В проекте Replit удалите старые `server.js`, `package.json` и папку `public`.
-2. Загрузите из этого архива: `server.js`, `package.json`, папку `public` (в ней index.html, app.js, engine.js, art.js).
+2. Загрузите из этого архива: `server.js`, `package.json`, папку `public` (в ней index.html, app.js, engine.js, art.js и папка fonts).
 3. Secrets → `ADMIN_KEY` оставьте как есть (страница `/admin?key=...`, отзывы и ошибки).
 4. Нажмите Run (или Redeploy, если приложение опубликовано).
 

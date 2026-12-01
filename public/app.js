@@ -3,10 +3,10 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const MODES = { duel: { n: 2, name: 'Дуэль 1×1' }, ffa: { n: 3, name: 'Втроём 1×1×1' }, teams: { n: 4, name: 'Парами 2×2' } };
 const POS = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
-const LANE = { bottom: [195, 416], top: [195, 196], left: [80, 302], right: [310, 302] };
+const LANE = { bottom: [195, 410], top: [195, 190], left: [88, 300], right: [302, 300] };
 const OFF = { bottom: [0, 190], top: [0, -190], left: [-230, 0], right: [230, 0] };
-const BN = ['Ваня', 'Азиз', 'Тимур', 'Сардор', 'Дилшод', 'Жасур', 'Рустам', 'Бекзод'], BA = ['🦁', '🐺', '🦅', '🐻', '🦊', '🐯', '🦉', '🐲'];
-const AV = ['🦁', '🐺', '🦅', '🐻', '🦊', '🐯', '🦉', '🐲', '👑', '🎩', '🌙', '⭐'];
+const BN = ['Ваня', 'Азиз', 'Тимур', 'Сардор', 'Дилшод', 'Жасур', 'Рустам', 'Бекзод'], BA = ['g:1', 'g:2', 'g:3', 'g:4', 'g:5', 'g:6', 'g:7', 'g:8'];
+const AV = Array.from({ length: 12 }, (_, i) => 'g:' + i);
 const CNAME = Engine.CN, SC = /[?&]fast/.test(location.search) ? 0.1 : 1;
 const tmo = (f, ms) => setTimeout(() => { try { f(); } catch (e) { rep(e); } }, ms);
 const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -17,19 +17,22 @@ function rep(e) { try { console.error(e); if (errN++ > 5) return; fetch('/log', 
 addEventListener('error', e => rep(e.error || e.message)); addEventListener('unhandledrejection', e => rep(e.reason));
 
 $('#defs').innerHTML = Art.DEFS;
-let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: '🦁', st: {} };
+let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: 'g:0', st: {} };
+if (!/^(g:\d+|data:)/.test(P.ava || '')) P.ava = 'g:0';
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
-const avH = (a, cls) => (a && a.startsWith('data:')) ? `<span class="av ${cls || ''}" style="background-image:url(${a})"></span>` : `<span class="av ${cls || ''}">${esc(a || '🙂')}</span>`;
+const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><span class="av g${n % 8} ${cls || ''}">${Art.crest(n)}</span></span>`; };
 
 // ---------- экраны ----------
 function scr(n) { ['home', 'join', 'lobby'].forEach(x => $('#' + x).hidden = x !== n); $('#gw').hidden = n !== 'game'; closeM(); }
 function fit() { const s = Math.min(innerWidth / 390, innerHeight / 780); $('#st').style.transform = `translate(-50%,-50%) scale(${s})`; }
 addEventListener('resize', fit); addEventListener('orientationchange', fit);
+function fanUI() { const f = $('#fan'); if (f.dataset.d) return; f.dataset.d = 1; const rot = [-27, -9, 9, 27], suits = [0, 1, 3, 2]; f.innerHTML = '<svg class="halo" viewBox="0 0 24 24"><use href="#st8"/></svg>' + rot.map((r, i) => `<div class="fc" style="transform:translateX(-50%) rotate(${r}deg)">${Art.card(suits[i], 8)}</div>`).join(''); }
 function homeUI() {
-  $('#meAv').outerHTML = avH(P.ava).replace('class="av ', 'id="meAv" class="av ');
+  fanUI();
+  $('#meAv').innerHTML = avH(P.ava, 'lg');
   $('#meN').textContent = P.name;
   const t = Object.values(P.st).reduce((a, x) => [a[0] + x.g, a[1] + x.w], [0, 0]);
   $('#meS').textContent = t[0] ? `Игр: ${t[0]} · Побед: ${t[1]}` : 'Профиль и статистика';
@@ -149,7 +152,7 @@ function hostMsg(j) {
       if (!o) {
         const i = S.seats.findIndex(x => x.kind === 'empty');
         if (i < 0 || S.started) { Net.send({ t: 'kick', id: j.id }); return; }
-        o = S.seats[i] = { kind: 'peer', id: j.id, name: 'Гость', ava: '🙂' };
+        o = S.seats[i] = { kind: 'peer', id: j.id, name: 'Гость', ava: 'g:3' };
       }
       o.off = false;
       if (S.started) { sendGo(j.id); pushAll(); drive(); } else broadcastLobby();
@@ -161,7 +164,7 @@ function hostMsg(j) {
   }
   if (j.t === 'm' && j.m && typeof j.m === 'object') {
     const i = S.seats.findIndex(x => x.id === j.from); if (i < 0) return; const o = S.seats[i];
-    if (j.m.t === 'hello') { o.name = String(j.m.name || 'Гость').slice(0, 16); o.ava = typeof j.m.ava === 'string' && j.m.ava.length < 24000 ? j.m.ava : '🙂'; if (!S.started) broadcastLobby(); else sendGo(); }
+    if (j.m.t === 'hello') { o.name = String(j.m.name || 'Гость').slice(0, 16); o.ava = typeof j.m.ava === 'string' && j.m.ava.length < 24000 && /^(g:\d{1,2}|data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)$/.test(j.m.ava) ? j.m.ava : 'g:3'; if (!S.started) broadcastLobby(); else sendGo(); }
     else if (S.started) hostAct(i, j.m);
   }
 }
@@ -210,7 +213,7 @@ function lobbyUI() {
   const teams = S.mode === 'teams';
   $('#lbS').innerHTML = S.seats.map((o, i) => {
     const e = o.kind === 'empty';
-    return `<button class="seat${e ? ' empty' : ''} ${teams ? 't' + (i % 2) : ''}${S.sel2 === i ? ' sel' : ''}" data-i="${i}">${e ? '<span class="av">+</span>' : avH(o.ava)}<span style="min-width:0"><div class="nm">${esc(o.name)}${i === S.me || o.kind === 'me' ? ' (вы)' : ''}</div><div class="sb">${e ? 'ждём друга' : o.kind === 'bot' ? 'бот' : 'игрок'}${teams ? ' · ' + (i % 2 ? 'команда Б' : 'команда А') : ''}</div></span></button>`;
+    return `<button class="seat${e ? ' empty' : ''} ${teams ? 't' + (i % 2) : ''}${S.sel2 === i ? ' sel' : ''}" data-i="${i}">${e ? '<span class="avw"><span class="av"><svg class="cr" viewBox="0 0 24 24"><use href="#st8"/></svg></span></span>' : avH(o.ava)}<span style="min-width:0"><div class="nm">${esc(o.name)}${i === S.me || o.kind === 'me' ? ' (вы)' : ''}</div><div class="sb">${e ? 'ждём друга' : o.kind === 'bot' ? 'бот' : 'игрок'}${teams ? ' · ' + (i % 2 ? 'команда Б' : 'команда А') : ''}</div></span></button>`;
   }).join('');
   $('#lbH').textContent = host ? (teams ? 'Напарники сидят напротив: места 1 и 3 — команда А, 2 и 4 — команда Б. Коснитесь двух мест, чтобы поменять.' : 'Свободные места займут боты. Коснитесь двух мест, чтобы поменять.') : 'Ждём, пока хозяин начнёт игру…';
   $('#lbGo').disabled = !host || !S.code;
@@ -247,8 +250,8 @@ function panel(s, pos, v) {
   const out = !v.alive[s], turn = v.phase === 'play' && v.turn === s;
   const cc = Array.from({ length: Math.min(4, v.hc[s]) }, () => '<i></i>').join('');
   const team = S.mode === 'teams' ? ' t' + (s % 2) : '';
-  const label = S.mode === 'teams' ? (s === S.me ? 'Вы' : (s === (S.me + 2) % 4 ? 'напарник' : nameOf(s))) : (s === S.me ? 'Вы' : nameOf(s));
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${s === S.me ? ' me' : ''}">${avH(o.ava)}<div class="i"><div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="pe">${out ? 'выбыл' : 'штраф ' + pn + '/' + v.thr}</div><div class="cc">${s === S.me ? '' : cc}</div></div></div>`;
+  const label = S.mode === 'teams' ? (s === S.me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (s === S.me ? 'Вы' : nameOf(s));
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${s === S.me ? ' me' : ''}">${avH(o.ava)}<div class="i"><div class="nm">${esc(label)}${o.off ? ' (нет связи)' : ''}</div><div class="pe">${out ? 'выбыл' : 'штраф ' + pn + '/' + v.thr}</div>${s === S.me ? `<div class="bar"><b style="width:${Math.min(100, 100 * pn / v.thr)}%"></b></div>` : `<div class="cc">${cc}</div>`}</div></div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());
@@ -260,11 +263,11 @@ function render(v, sweep) {
   const n = v.n, ps = POS[n];
   // панели
   const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); el.style.cssText = `left:${x}px;top:${y}px`; el.innerHTML = s >= 0 ? panel(s, pos, v) : ''; };
-  put('#pTop', ps.includes('top') ? 'top' : null, 130, 62); put('#pL', ps.includes('left') ? 'left' : null, 12, 152); put('#pR', ps.includes('right') ? 'right' : null, 248, 152); put('#pMe', 'bottom', 107, 460);
+  put('#pTop', ps.includes('top') ? 'top' : null, 138, 62); put('#pL', ps.includes('left') ? 'left' : null, 20, 148); put('#pR', ps.includes('right') ? 'right' : null, 258, 148); put('#pMe', 'bottom', 97, 456);
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="med${Art.isRed(v.trump) ? ' red' : ''}" title="Козырь"><svg viewBox="0 0 24 24"><use href="#s${v.trump}"/></svg></div>`;
-  $('#inf').innerHTML = `<b>Партия ${v.round}</b>до ${v.thr} штрафа` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
+  $('#inf').innerHTML = `<b>Партия ${v.round}</b><span class="s">до ${v.thr} штрафных</span>` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
@@ -350,14 +353,14 @@ function openM(h, k) { const m = $('#md'); m.innerHTML = `<div class="modal">${h
 function closeM() { const m = $('#md'); m.innerHTML = ''; m.dataset.k = ''; m.dataset.r = ''; }
 function profileM() {
   const st = Object.entries(MODES).map(([k, d]) => { const x = P.st[k] || { g: 0, w: 0 }; return `<tr><td>${d.name}</td><td>${x.g}</td><td>${x.w}</td><td>${x.g ? Math.round(100 * x.w / x.g) + '%' : '—'}</td></tr>`; }).join('');
-  openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${a}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on" style="background-image:url(${P.ava})"></button>` : ''}</div><label class="btn o" style="margin-top:10px;width:100%;text-transform:none;letter-spacing:0;font-size:14px;color:var(--gold2)">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
+  openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${avH(a)}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on">${avH(P.ava)}</button>` : ''}</div><label class="btn o" style="width:100%">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
   $('#avs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; P.ava = b.dataset.a; savP(); profileM(); homeUI(); };
   $('#pf').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); P.ava = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(u); savP(); profileM(); homeUI(); }; im.onerror = () => toast('Не удалось открыть фото'); im.src = u; };
   $('#ok').onclick = () => { P.name = ($('#pn').value.trim() || 'Игрок').slice(0, 16); savP(); closeM(); homeUI(); };
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
-  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1d7a5f'], ['royal', 'Сапфир', '#2c58a8'], ['ruby', 'Рубин', '#a02c40'], ['samarkand', 'Самарканд', '#20909b']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}" style="background:${t[2]}">${t[1]}</button>`).join('')}</div>
+  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}" style="background:${t[2]}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');

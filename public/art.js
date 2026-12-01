@@ -11,6 +11,10 @@
 <symbol id="s1" viewBox="0 0 24 24"><path d="M12 22.3C5.4 16.9 1.8 13.3 1.8 9 1.8 5.6 4.4 3.2 7.4 3.2c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 3 0 5.6 2.4 5.6 5.8 0 4.3-3.6 7.9-10.2 13.3z" fill="currentColor"/></symbol>
 <symbol id="s2" viewBox="0 0 24 24"><path d="M12 1.2C14.3 5.7 18.4 9.1 22.4 12c-4 2.9-8.1 6.3-10.4 10.8C9.7 18.3 5.6 14.9 1.6 12c4-2.9 8.1-6.3 10.4-10.8z" fill="currentColor"/></symbol>
 <symbol id="s3" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="6.7" r="4.8"/><circle cx="6.2" cy="14.4" r="4.8"/><circle cx="17.8" cy="14.4" r="4.8"/><path d="M12 11.5c0 4.9-.9 7.7-3.1 10.6h6.2c-2.2-2.9-3.1-5.7-3.1-10.6z"/></g></symbol>
+<symbol id="st8" viewBox="0 0 24 24"><path d="M12 1.2l2.7 5.4 5.4-2.7-2.7 5.4L22.8 12l-5.4 2.7 2.7 5.4-5.4-2.7L12 22.8l-2.7-5.4-5.4 2.7 2.7-5.4L1.2 12l5.4-2.7-2.7-5.4 5.4 2.7z" fill="currentColor"/></symbol>
+<symbol id="crw" viewBox="0 0 24 24"><path d="M3 18.5L2 7l5.2 4.4L12 4l4.8 7.4L22 7l-1 11.5zM4 20.2h16V22H4z" fill="currentColor"/></symbol>
+<symbol id="mn" viewBox="0 0 24 24"><path d="M15.5 2.5a9.5 9.5 0 1 0 6 16.9A8 8 0 0 1 15.5 2.5z" fill="currentColor"/></symbol>
+<pattern id="bk8" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M3.5 3.5H14.5V14.5H3.5ZM9 1.2L16.8 9L9 16.8L1.2 9Z" fill="none" stroke="#e8c877" stroke-opacity=".5" stroke-width=".55"/><circle cx="9" cy="9" r="1.1" fill="#e8c877" fill-opacity=".55"/></pattern>
 <linearGradient id="trg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbea"/><stop offset=".6" stop-color="#f6e6ad"/><stop offset="1" stop-color="#ead594"/></linearGradient>
 <linearGradient id="pap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset=".65" stop-color="#f9f5ea"/><stop offset="1" stop-color="#ece5d3"/></linearGradient>
 <pattern id="bkp" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H9M0 0V9" stroke="#e8c877" stroke-opacity=".3" stroke-width=".55" fill="none"/></pattern>
@@ -40,16 +44,18 @@
   function card(s, r, o) {
     o = o || {};
     const lab = RL[r], face = r >= 4 && r <= 6, big = lab.length > 1;
-    const idx = `<text class="ix" x="13" y="${big ? 23 : 24}" text-anchor="middle" font-size="${big ? 17 : 22}">${lab}</text><use href="#s${s}" x="5.5" y="29" width="15" height="15"/>`;
+    const idx = `<text class="ix" x="14" y="${big ? 24 : 25}" text-anchor="middle" font-size="${big ? 19 : 24}">${lab}</text><use href="#s${s}" x="6" y="30" width="16" height="16"/>`;
     let body = '';
-    if (face) body = `<rect x="25" y="11" width="62" height="118" rx="5" fill="#fff8e6" fill-opacity=".55" stroke="#c9a24a" stroke-width="1.1"/><svg x="28" y="14" width="56" height="112" viewBox="0 0 36 74" preserveAspectRatio="xMidYMid meet" overflow="hidden">${ART[r]}</svg>`;
+    if (face) body = `<rect class="fr" x="25" y="11" width="62" height="118" rx="5" stroke="#b8923a" stroke-width="1.2"/><rect x="27.5" y="13.5" width="57" height="113" rx="3.5" fill="none" stroke="#b8923a" stroke-width=".5"/><svg x="28" y="14" width="56" height="112" viewBox="0 0 36 74" preserveAspectRatio="xMidYMid meet" overflow="hidden">${ART[r]}</svg>`;
     else if (r === 8) body = pip(s, 54, 70, s === 0 ? 54 : 46).replace(' transform="rotate(180 54 70)"', '');
     else body = PIPS[r === 7 ? 7 : r].map(p => pip(s, p[0] + 3, p[1], 19)).join('');
     return `<svg class="cd${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
   }
   function back(cls) {
-    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="5" y="5" width="90" height="130" rx="6" fill="url(#bkp)"/><rect class="bki" x="5" y="5" width="90" height="130" rx="6" fill="none"/><g transform="translate(50 70)"><circle class="bke" r="19" fill="none"/><circle class="bke" r="15" fill="none" stroke-width=".7"/><use href="#s0" x="-9" y="-9" width="18" height="18" class="bks"/></g></svg>`;
+    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/><g transform="translate(50 70)"><circle class="bkc" r="21"/><circle class="bke" r="21" fill="none"/><circle class="bke" r="17.5" fill="none" stroke-width=".6"/><use href="#st8" class="bks" x="-13" y="-13" width="26" height="26"/></g></svg>`;
   }
+  const CR = ['s0', 's1', 's2', 's3', 'st8', 'crw', 'mn', 's0', 's1', 's2', 's3', 'st8'];
+  const crest = n => `<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><use href="#${CR[n % CR.length]}"/></svg>`;
   const suit = (s, z) => `<svg class="su${isRed(s) ? ' red' : ''}" viewBox="0 0 24 24" width="${z || 20}" height="${z || 20}" aria-hidden="true"><use href="#s${s}"/></svg>`;
-  root.Art = { DEFS, card, back, suit, SU, RL, isRed };
+  root.Art = { DEFS, card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
 })(window);
