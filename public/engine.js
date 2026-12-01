@@ -1,0 +1,208 @@
+// Ядро бур-козла на 2, 3 или 4 игроков. Без экрана и сети: только правила и боты.
+// Места нумеруются по часовой стрелке. Режимы: duel (1-1), ffa (1-1-1), teams (2-2: места 0,2 против 1,3).
+(function (root) {
+  'use strict';
+  const PT = [0, 0, 0, 0, 2, 3, 4, 10, 11];
+  const CN = ['Москва', 'Молодка', '4 конца', 'Бура'];
+  const key = c => c.s * 9 + c.r;
+  const pts = a => a.reduce((t, c) => t + PT[c.r], 0);
+  const mkDeck = () => { const d = []; for (let s = 0; s < 4; s++) for (let r = 0; r < 9; r++) d.push({ s, r }); return d; };
+  const shuf = (a, rng) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const beats = (c, l, t) => (c.s === l.s ? c.r > l.r : (c.s === t && l.s !== t));
+  const perms = a => (a.length < 2 ? [a] : a.flatMap((x, i) => perms(a.filter((_, j) => j !== i)).map(p => [x, ...p])));
+  const wins = (top, resp, t) => perms(resp).some(p => p.every((c, i) => beats(c, top[i], t)));
+  const combos = (h, n) => { const o = []; const f = (i, a) => { if (a.length === n) { o.push(a); return; } for (let k = i; k < h.length; k++) f(k + 1, [...a, h[k]]); }; f(0, []); return o; };
+  const pf2 = (p, t) => (p >= 60 ? 0 : p >= 31 ? 2 : p >= 1 ? 4 : t ? 4 : 6);
+  const pf3 = (p, t) => (p >= 40 ? 0 : p >= 21 ? 2 : p >= 1 ? 4 : t ? 4 : 6);
+  // 3 Бура, 2 «4 конца», 1 Молодка (4 карты одной не козырной масти), 0 Москва (4 туза), -1 нет
+  function comboOf(h, t) {
+    if (h.length !== 4) return -1;
+    const n = h.filter(c => c.s === t).length;
+    if (n === 4) return 3;
+    if (n > 0 && h.every(c => c.r >= 7) && !h.every(c => c.r === 8)) return 2;
+    if (n === 0 && h.every(c => c.s === h[0].s)) return 1;
+    if (h.every(c => c.r === 8)) return 0;
+    return -1;
+  }
+
+  class Game {
+    constructor(o) {
+      o = o || {};
+      this.mode = o.mode || 'duel';
+      this.n = this.mode === 'duel' ? 2 : this.mode === 'ffa' ? 3 : 4;
+      this.thr = o.thr || 12;
+      this.redeal = !!o.redeal;
+      this.rng = o.rng || Math.random;
+      this.alive = Array(this.n).fill(true);
+      this.pen = Array(this.mode === 'teams' ? 2 : this.n).fill(0);
+      this.eggs = 0; this.round = 0; this.over = null; this.sum = null; this.cb = null; this.trick = null; this.rd = null;
+      this.first = Math.floor(this.rng() * this.n);
+      this.hands = Array.from({ length: this.n }, () => []);
+      this.taken = Array.from({ length: this.n }, () => []);
+      this.tk = Array(this.n).fill(0);
+      this.deck = []; this.phase = 'new';
+    }
+    ent(s) { return this.mode === 'teams' ? s % 2 : s; }
+    seatsOf(e) { return this.mode === 'teams' ? [0, 1, 2, 3].filter(s => s % 2 === e) : [e]; }
+    partner(s) { return this.mode === 'teams' ? (s + 2) % 4 : -1; }
+    nextAlive(s) { for (let i = 0; i < this.n; i++) { const x = (s + i) % this.n; if (this.alive[x]) return x; } return 0; }
+    order(from) { const r = []; for (let i = 0; i < this.n; i++) { const s = (from + i) % this.n; if (this.alive[s]) r.push(s); } return r; }
+    combosNow() { return this.hands.map((h, s) => (this.alive[s] ? comboOf(h, this.trump) : -1)); }
+
+    startRound() {
+      this.round++; this.cb = null; this.rd = null; this.sum = null; this.trick = null; this.lastDraw = null;
+      this.first = this.nextAlive(this.first);
+      let tries = 0;
+      for (;;) {
+        const d = shuf(mkDeck(), this.rng);
+        this.trump = d[0].s; this.tc = d[0];
+        this.hands = Array.from({ length: this.n }, () => []);
+        this.order(this.first).forEach(s => { this.hands[s] = d.splice(-4); });
+        this.deck = d; tries++;
+        const cs = this.combosNow(), i = cs.findIndex(c => c >= 0);
+        if (this.redeal && i >= 0 && tries < 60) { this.rd = { seat: i, kind: cs[i] }; continue; }
+        break;
+      }
+      this.taken = Array.from({ length: this.n }, () => []);
+      this.tk = Array(this.n).fill(0);
+      this.turn = this.first; this.phase = 'play';
+      this.checkCombos();
+    }
+    checkCombos() {
+      const cs = this.combosNow();
+      if (!cs.some(c => c >= 0)) { this.phase = 'play'; return false; }
+      const best = Math.max(...cs);
+      const winner = this.order(this.turn).find(s => cs[s] === best);
+      this.cb = { cs, winner, kind: best };
+      this.phase = 'combo';
+      return true;
+    }
+    reveal() {
+      if (this.phase !== 'combo') return false;
+      const { winner, kind } = this.cb, ord = this.order(this.turn);
+      const plays = ord.map(s => ({ seat: s, cards: this.hands[s].slice(), beat: s === winner }));
+      ord.forEach(s => { this.hands[s] = []; });
+      this.trick = { leader: ord[0], need: 4, order: ord, plays, top: plays.findIndex(p => p.seat === winner), special: true, kind, winner };
+      this.phase = 'resolve'; return true;
+    }
+    play(seat, cards) {
+      if (this.phase !== 'play') return { ok: false, err: 'phase' };
+      if (seat !== this.turn || !this.alive[seat]) return { ok: false, err: 'turn' };
+      if (!Array.isArray(cards) || !cards.length || cards.length > 4) return { ok: false, err: 'count' };
+      const h = this.hands[seat], real = [];
+      for (const c of cards) { const f = h.find(x => x.s === c.s && x.r === c.r); if (!f || real.includes(f)) return { ok: false, err: 'card' }; real.push(f); }
+      let t = this.trick;
+      if (!t) { if (real.some(c => c.s !== real[0].s)) return { ok: false, err: 'suit' }; }
+      else if (real.length !== t.need) return { ok: false, err: 'count' };
+      this.hands[seat] = h.filter(c => !real.includes(c));
+      if (!t) t = this.trick = { leader: seat, need: real.length, order: this.order(seat), plays: [], top: -1, special: false };
+      const beat = t.top < 0 ? true : wins(t.plays[t.top].cards, real, this.trump);
+      t.plays.push({ seat, cards: real, beat });
+      if (beat) t.top = t.plays.length - 1;
+      if (t.plays.length === t.order.length) { t.winner = t.plays[t.top].seat; this.phase = 'resolve'; }
+      else this.turn = t.order[t.plays.length];
+      return { ok: true, beat };
+    }
+    draw(w) {
+      const cnt = Array(this.n).fill(0), ord = this.order(w);
+      let prog = true;
+      while (prog && this.deck.length) {
+        prog = false;
+        for (const s of ord) if (this.hands[s].length < 4 && this.deck.length) { this.hands[s].push(this.deck.pop()); cnt[s]++; prog = true; }
+      }
+      this.lastDraw = cnt;
+    }
+    collect() {
+      if (this.phase !== 'resolve') return false;
+      const t = this.trick, w = t.winner, all = [];
+      t.plays.forEach(p => all.push(...p.cards));
+      this.taken[w].push(...all); this.tk[w]++;
+      this.lastWinner = w; this.trick = null; this.turn = w; this.cb = null;
+      this.draw(w);
+      if (this.order(0).every(s => this.hands[s].length === 0)) { this.scoreRound(); return true; }
+      this.checkCombos();
+      return true;
+    }
+    scoreRound() {
+      const teams = this.mode === 'teams', al = this.order(0), ents = teams ? [0, 1] : al;
+      const P = {}, T = {};
+      ents.forEach(e => { const ss = this.seatsOf(e).filter(s => this.alive[s]); P[e] = ss.reduce((a, s) => a + pts(this.taken[s]), 0); T[e] = ss.some(s => this.tk[s] > 0); });
+      const k = ents.length, full = k === 3 ? 40 : 60, pf = k === 3 ? pf3 : pf2;
+      const add = {}; let egg = false, burnt = false, mult = 1, out = [];
+      if (ents.every(e => P[e] === full)) {
+        this.eggs++; egg = true; if (this.eggs > 3) { this.eggs = 0; burnt = true; egg = false; }
+        ents.forEach(e => { add[e] = 0; });
+      } else {
+        mult = this.eggs ? 2 ** this.eggs : 1; this.eggs = 0;
+        ents.forEach(e => { add[e] = pf(P[e], T[e]) * mult; this.pen[e] += add[e]; });
+      }
+      this.over = null;
+      const lim = ents.filter(e => this.pen[e] >= this.thr);
+      if (lim.length) {
+        if (teams || k === 2) {
+          const loser = lim.slice().sort((a, b) => this.pen[b] - this.pen[a] || P[a] - P[b])[0];
+          const win = ents.find(e => e !== loser);
+          this.over = { losers: this.seatsOf(loser), winners: this.seatsOf(win) };
+        } else {
+          lim.forEach(e => { this.alive[e] = false; out.push(e); });
+          let rem = al.filter(s => this.alive[s]);
+          if (rem.length === 0) {
+            const w = al.slice().sort((a, b) => this.pen[a] - this.pen[b])[0];
+            this.alive[w] = true; out = out.filter(x => x !== w); rem = [w];
+          }
+          if (rem.length === 1) this.over = { winners: rem, losers: al.filter(s => s !== rem[0]) };
+        }
+      }
+      this.sum = { ents, P, add, mult, egg, burnt, out, pen: this.pen.slice(), k };
+      this.phase = 'scored';
+    }
+    nextRound() {
+      if (this.phase !== 'scored') return false;
+      if (this.over) { this.phase = 'over'; return true; }
+      this.first = this.nextAlive((this.first + 1) % this.n);
+      this.startRound(); return true;
+    }
+    view(seat) {
+      const t = this.trick;
+      return {
+        mode: this.mode, n: this.n, thr: this.thr, round: this.round, phase: this.phase, turn: this.turn, trump: this.trump,
+        tc: this.tc ? [this.tc.s, this.tc.r] : null, dk: this.deck.length, eggs: this.eggs, alive: this.alive.slice(), pen: this.pen.slice(), tk: this.tk.slice(),
+        me: seat, hand: seat != null && this.hands[seat] ? this.hands[seat].map(c => [c.s, c.r]) : [], hc: this.hands.map(h => h.length),
+        trick: t ? { leader: t.leader, need: t.need, top: t.top, special: !!t.special, kind: t.kind == null ? null : t.kind, winner: t.winner == null ? null : t.winner,
+          plays: t.plays.map(p => ({ seat: p.seat, beat: p.beat, n: p.cards.length, cards: p.beat ? p.cards.map(c => [c.s, c.r]) : null })) } : null,
+        cb: this.cb ? { kind: this.cb.kind, winner: this.cb.winner, multi: this.cb.cs.filter(c => c >= 0).length > 1 } : null,
+        sum: this.sum, over: this.over, rd: this.rd, first: this.first, lw: this.lastWinner == null ? null : this.lastWinner, draw: this.lastDraw
+      };
+    }
+  }
+
+  // ---------- боты ----------
+  function botMove(g, seat) {
+    const h = g.hands[seat], t = g.trick, tr = g.trump;
+    const cost = c => PT[c.r] + (c.s === tr ? 9 : 0) + c.r * 0.1;
+    const sc = a => a.reduce((x, c) => x + cost(c), 0);
+    const byCost = (a, b) => sc(a) - sc(b);
+    if (!t) {
+      let best = null;
+      for (let s = 0; s < 4; s++) { const gr = h.filter(c => c.s === s && c.r >= 7 && s !== tr); if (gr.length >= 2 && g.rng() < 0.5) best = gr; }
+      return best || [h.slice().sort((a, b) => cost(a) - cost(b))[0]];
+    }
+    const cs = combos(h, t.need), top = t.plays[t.top];
+    const mate = g.mode === 'teams' && top.seat !== seat && (top.seat % 2) === (seat % 2);
+    const wn = cs.filter(x => wins(top.cards, x, tr)).sort(byCost);
+    const val = t.plays.filter(p => p.beat).reduce((a, p) => a + pts(p.cards), 0);
+    const last = t.plays.length === t.order.length - 1;
+    if (mate) {
+      if (last) { // напарник берёт взятку и никто не перебьёт: подкидываем очки (не козыри)
+        const give = cs.filter(x => x.every(c => c.s !== tr)).sort((a, b) => pts(b) - pts(a))[0];
+        if (give && pts(give) > 0) return give;
+      }
+      return cs.slice().sort(byCost)[0];
+    }
+    if (wn.length) { const w = wn[0], gain = val + pts(w); if (gain >= 8 || sc(w) <= gain) return w; }
+    return cs.slice().sort(byCost)[0];
+  }
+
+  const api = { Game, botMove, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
+})(typeof window !== 'undefined' ? window : globalThis);

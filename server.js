@@ -1,0 +1,165 @@
+'use strict';
+// Бур-козёл: статика + WebSocket-ретранслятор комнат (хост + до 3 гостей) + отзывы + админка.
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const PORT = process.env.PORT || 3000, ADMIN_KEY = process.env.ADMIN_KEY || '';
+const PUB = path.join(__dirname, 'public'), DATA = path.join(__dirname, 'data');
+try { fs.mkdirSync(DATA, { recursive: true }); } catch (e) {}
+const FB = path.join(DATA, 'feedback.jsonl'), LG = path.join(DATA, 'log.jsonl');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rnd = n => crypto.randomBytes(n).toString('hex');
+
+// ---- ограничение частоты по IP ----
+const hits = new Map();
+function limited(ip, kind, max, win) {
+  const k = kind + ip, now = Date.now(); let a = hits.get(k) || [];
+  a = a.filter(t => now - t < win); a.push(now); hits.set(k, a); return a.length > max;
+}
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.length || now - a[a.length - 1] > 3600e3) hits.delete(k); }, 600e3).unref();
+
+function append(file, obj) {
+  try { if (fs.existsSync(file) && fs.statSync(file).size > 4e6) fs.renameSync(file, file + '.old'); fs.appendFileSync(file, JSON.stringify(obj) + '\n'); } catch (e) {}
+}
+function readLines(file, n) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-n).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean).reverse(); } catch (e) { return []; }
+}
+function body(req, res, cb, max) {
+  let b = '', dead = false;
+  req.on('data', d => { b += d; if (b.length > (max || 8000) && !dead) { dead = true; res.writeHead(413); res.end(); req.destroy(); } });
+  req.on('end', () => { if (dead) return; try { cb(JSON.parse(b)); } catch (e) { res.writeHead(400); res.end('bad'); } });
+}
+const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
+const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x'), ip = ipOf(req);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (u.pathname === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok ' + rooms.size); }
+  if (req.method === 'POST' && u.pathname === '/feedback') {
+    if (limited(ip, 'fb', 6, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => {
+      const text = clip(j.text, 2000).trim(); if (!text) { res.writeHead(400); return res.end('empty'); }
+      append(FB, { t: new Date().toISOString(), text, contact: clip(j.contact, 120), ctx: clip(j.ctx, 300), ua: clip(req.headers['user-agent'], 200) });
+      res.writeHead(200); res.end('ok');
+    });
+  }
+  if (req.method === 'POST' && u.pathname === '/log') {
+    if (limited(ip, 'lg', 20, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => { append(LG, { t: new Date().toISOString(), msg: clip(j.msg, 600), where: clip(j.where, 200), ua: clip(req.headers['user-agent'], 200) }); res.writeHead(200); res.end('ok'); });
+  }
+  if (u.pathname === '/admin') {
+    const k = u.searchParams.get('key') || '';
+    const okk = ADMIN_KEY && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
+    if (limited(ip, 'ad', 30, 600e3) || !okk) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('forbidden'); }
+    const fb = readLines(FB, 300), lg = readLines(LG, 200);
+    if (u.searchParams.get('format') === 'text') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('ОТЗЫВЫ\n' + fb.map(x => `${x.t} | ${x.contact} | ${x.ctx}\n${x.text}\n`).join('\n') + '\nОШИБКИ\n' + lg.map(x => `${x.t} | ${x.where} | ${x.msg}`).join('\n'));
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(`<meta name=viewport content="width=device-width,initial-scale=1"><body style="font:15px system-ui;max-width:720px;margin:auto;padding:12px"><h2>Отзывы (${fb.length})</h2>` +
+      fb.map(x => `<div style="border:1px solid #ccc;border-radius:8px;padding:8px;margin:6px 0"><small>${esc(x.t)} · ${esc(x.contact)} · ${esc(x.ctx)}</small><div style="white-space:pre-wrap">${esc(x.text)}</div></div>`).join('') +
+      `<h2>Ошибки (${lg.length})</h2>` + lg.map(x => `<div style="font:12px monospace;border-bottom:1px solid #eee">${esc(x.t)} ${esc(x.where)} ${esc(x.msg)}</div>`).join(''));
+  }
+  // статика
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+  let p = decodeURIComponent(u.pathname); if (p === '/') p = '/index.html';
+  const f = path.normalize(path.join(PUB, p));
+  if (!f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.readFile(f, (e, d) => {
+    if (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(d);
+  });
+});
+
+// ---- комнаты ----
+const rooms = new Map(), CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const code = () => { let c; do { c = Array.from({ length: 5 }, () => CH[crypto.randomInt(CH.length)]).join(''); } while (rooms.has(c)); return c; };
+const send = (ws, o) => { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
+
+function closeRoom(c, why) {
+  const r = rooms.get(c); if (!r) return;
+  clearTimeout(r.ht);
+  for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
+  rooms.delete(c);
+}
+function dropGuest(r, id, gone) {
+  const g = r.guests.get(id); if (!g) return;
+  clearTimeout(g.t); r.guests.delete(id);
+  send(r.host.ws, { t: 'peer', id, on: false, gone: true });
+}
+
+wss.on('connection', (ws, req) => {
+  const ip = ipOf(req);
+  if (limited(ip, 'ws', 40, 60e3)) { ws.close(); return; }
+  ws.alive = true; ws.on('pong', () => { ws.alive = true; });
+  let role = null, rc = null, gid = null, cnt = 0, wstart = Date.now();
+  ws.on('message', raw => {
+    const now = Date.now(); if (now - wstart > 1000) { wstart = now; cnt = 0; } if (++cnt > 50) return;
+    let j; try { j = JSON.parse(raw); } catch (e) { return; }
+    if (!j || typeof j !== 'object') return;
+    if (j.t === 'ping') return send(ws, { t: 'pong' });
+    if (j.t === 'create' && !role) {
+      const old = typeof j.code === 'string' && rooms.get(j.code);
+      if (old && j.token && old.token === j.token) {
+        clearTimeout(old.ht); if (old.host.ws && old.host.ws !== ws) try { old.host.ws.close(); } catch (e) {}
+        old.host.ws = ws; role = 'h'; rc = j.code;
+        send(ws, { t: 'created', code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
+        for (const g of old.guests.values()) send(g.ws, { t: 'host', on: true });
+        return;
+      }
+      if (rooms.size > 500) return send(ws, { t: 'err', e: 'busy' });
+      const c = code(), token = rnd(12);
+      rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null });
+      role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
+    }
+    if (j.t === 'join' && !role) {
+      const r = typeof j.code === 'string' && rooms.get(j.code.toUpperCase());
+      if (!r) return send(ws, { t: 'err', e: 'noroom' });
+      let id = null;
+      if (j.token) for (const [i, g] of r.guests) if (g.token === j.token) id = i;
+      if (id) { const g = r.guests.get(id); clearTimeout(g.t); if (g.ws && g.ws !== ws) try { g.ws.close(); } catch (e) {} g.ws = ws; }
+      else {
+        if (r.locked) return send(ws, { t: 'err', e: 'locked' });
+        id = ['g1', 'g2', 'g3'].find(i => !r.guests.has(i));
+        if (!id) return send(ws, { t: 'err', e: 'full' });
+        r.guests.set(id, { ws, token: rnd(12), t: null });
+      }
+      role = 'g'; rc = j.code.toUpperCase(); gid = id;
+      send(ws, { t: 'joined', id, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
+      return send(r.host.ws, { t: 'peer', id, on: true });
+    }
+    const r = rooms.get(rc); if (!r || !role) return;
+    if (role === 'g') {
+      if (j.t === 'm') return send(r.host.ws, { t: 'm', from: gid, m: j.m });
+      if (j.t === 'leave') { dropGuest(r, gid); role = null; try { ws.close(); } catch (e) {} }
+      return;
+    }
+    // хост
+    if (j.t === 'to') { const g = r.guests.get(j.id); if (g) send(g.ws, { t: 'm', m: j.m }); return; }
+    if (j.t === 'all') { for (const g of r.guests.values()) send(g.ws, { t: 'm', m: j.m }); return; }
+    if (j.t === 'lock') { r.locked = !!j.v; return; }
+    if (j.t === 'kick') { const g = r.guests.get(j.id); if (g) { send(g.ws, { t: 'closed', why: 'kick' }); dropGuest(r, j.id); } return; }
+    if (j.t === 'close') return closeRoom(rc, 'host');
+  });
+  ws.on('close', () => {
+    const r = rooms.get(rc); if (!r) return;
+    if (role === 'h' && r.host.ws === ws) {
+      for (const g of r.guests.values()) send(g.ws, { t: 'host', on: false });
+      r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 90e3);
+    } else if (role === 'g') {
+      const g = r.guests.get(gid);
+      if (g && g.ws === ws) { send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid), 120e3); }
+    }
+  });
+  ws.on('error', () => {});
+});
+setInterval(() => {
+  wss.clients.forEach(w => { if (!w.alive) return w.terminate(); w.alive = false; try { w.ping(); } catch (e) {} });
+  const now = Date.now(); for (const [c, r] of rooms) if (now - r.born > 12 * 3600e3) closeRoom(c, 'old');
+}, 25e3).unref();
+
+server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
