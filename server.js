@@ -163,8 +163,11 @@ setInterval(() => {
 }, 25e3).unref();
 
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
+let stopBot = null;
+if (process.env.BOT_TOKEN) stopBot = require('./bot')({ token: process.env.BOT_TOKEN, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {
+  if (stopBot) stopBot();
   console.log('SIGTERM: closing');
   wss.clients.forEach(w => { try { w.close(1012, 'restart'); } catch (e) {} });
   server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref();
