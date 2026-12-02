@@ -300,6 +300,33 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 .avs button.on{box-shadow:inset 0 0 0 2px var(--gold2),0 0 12px rgba(236,208,138,.45)}
 .tbl th{color:#d9c289}.big{color:#f1d98f}
 .sheet input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:6px;background:#0a1530;box-shadow:inset 0 0 0 2px #c9a14a;display:inline-grid;place-items:center;flex:none;vertical-align:middle}.sheet input[type=checkbox]:checked::after{content:"✓";color:#ecd08a;font:700 17px/1 var(--sans)}
+
+/* ===== v6: ассеты Gemini ===== */
+.modal{padding:10px}
+.sheet{box-sizing:border-box;background:none!important;box-shadow:none!important;border-radius:0;border:46px solid transparent;border-image:url(ui2/frame.webp) 150 fill/46px stretch;padding:0 4px 6px;max-width:410px;filter:drop-shadow(0 20px 40px rgba(0,0,0,.7))}
+.sheet::before{display:none}
+.sheet h2{margin:10px 0 14px;font-size:27px;white-space:nowrap;gap:4px;color:#f6dd96}
+.sheet h2::before,.sheet h2::after{content:"";flex:none;width:46px;height:22px;background:url(ui2/fl_l.webp) center/contain no-repeat;transform:none}
+.sheet h2::after{background-image:url(ui2/fl_r.webp)}
+.btn{border:18px solid transparent;border-image:url(ui2/b_wood.webp) 90 fill/18px stretch;min-height:52px}
+.btn.g{border-image:url(ui2/b_gold.webp) 90 fill/18px stretch}
+.btn.o{border-image:url(ui2/b_wood.webp) 90 fill/18px stretch}
+.btn[disabled]{border-image:url(ui2/b_grey.webp) 90 fill/18px stretch;opacity:1;color:#b8a77c}
+.btn.r{border-image:url(ui2/b_red.webp) 90 fill/18px stretch}
+.mrow{border:16px solid transparent;border-image:url(ui2/p_navy.webp) 70 fill/16px stretch;background:none;box-shadow:none;border-radius:0;padding:4px 6px;margin-top:6px;gap:12px}
+.mrow svg.tb{display:none}
+.mrow::before{content:"";width:62px;height:62px;flex:none;margin:-8px 0;background:center/contain no-repeat}
+.mrow[data-m=duel]::before{background-image:url(ui2/g_duel.webp)}.mrow[data-m=ffa]::before{background-image:url(ui2/g_trio.webp)}.mrow[data-m=teams]::before{background-image:url(ui2/g_team.webp)}
+.sheet input[type=text],.sheet textarea{border:16px solid transparent;border-image:url(ui2/f_input.webp) 55 fill/16px stretch;background:none;box-shadow:none;border-radius:0;padding:0 2px;min-height:50px;box-sizing:border-box}
+.sheet select{border:16px solid transparent;border-image:url(ui2/f_select.webp) 55 fill/16px stretch;background:none;box-shadow:none;border-radius:0;padding:0 28px 0 2px;min-height:50px;box-sizing:border-box;appearance:none;-webkit-appearance:none;color:#f6dd96}
+.sheet input[type=checkbox]{width:30px;height:30px;border-radius:0;background:url(ui2/f_cb.webp) center/contain no-repeat;box-shadow:none}
+.sheet input[type=checkbox]:checked{background-image:url(ui2/f_cbon.webp)}
+.sheet input[type=checkbox]:checked::after{content:none}
+.sw{gap:6px}.sw button{height:78px;border:0;background:none center 2px/52px 52px no-repeat;box-shadow:none;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;font-size:11px;padding:0 0 4px;color:#f1d98f;text-shadow:0 1px 2px #000;position:relative;transition:filter .2s}
+.sw button[data-t=emerald]{background-image:url(ui2/c_em.webp)}.sw button[data-t=royal]{background-image:url(ui2/c_ro.webp)}.sw button[data-t=ruby]{background-image:url(ui2/c_ru.webp)}.sw button[data-t=samarkand]{background-image:url(ui2/c_sa.webp)}
+.sw button.on{box-shadow:inset 0 0 0 1.5px #ecd08a,0 0 14px rgba(236,208,138,.5);background-color:rgba(236,208,138,.1);border:0}
+.sheet .big{margin:10px 0 0;font-size:38px}
+.fin{position:relative;width:150px;height:144px;margin:4px auto 6px;background:url(ui2/wreath.webp) center/contain no-repeat}.fin i{position:absolute;left:50%;top:50%;width:84px;height:84px;transform:translate(-50%,-52%);background:url(ui2/crown_g.webp) center/contain no-repeat}.fin.lose i{background-image:url(ui2/crown_s.webp)}
 </style></head><body data-th="emerald">
 <div id="defs"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
