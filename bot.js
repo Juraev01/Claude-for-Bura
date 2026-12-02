@@ -22,10 +22,12 @@ module.exports = function startBot(opts) {
       return r;
     } catch (e) { console.log('bot photo:', clean(e.message)); bannerId = null; return call('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup }); }
   }
-  const HELLO = '🎴 <b>Бур-козёл</b>\n\nКарточная игра для компании: дуэль, трое на трое и команды 2×2. Играйте с друзьями или с ботами.\n\nТолько виртуальные монеты, без реальных ставок.';
+  const HELLO = '🎴 <b>Бур-козёл</b>\n\nКарточная игра для компании: дуэль, трое на трое и команды 2×2. Играйте с друзьями или с ботами.\n\nИгра для развлечения: монеты виртуальные и не имеют денежной стоимости.';
   async function onMsg(m) {
     if (!m || !m.chat || m.chat.type !== 'private') return;
     const t = (m.text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
+    if (t === '/privacy') return call('sendMessage', { chat_id: m.chat.id, text: 'Политика конфиденциальности: ' + app.replace(/\/+$/, '') + '/privacy.html\nУсловия использования: ' + app.replace(/\/+$/, '') + '/terms.html' });
+    if (t === '/help' || t === '/support') return call('sendMessage', { chat_id: m.chat.id, text: 'Нашли ошибку или хотите написать нам? Откройте игру: Настройки → «Оставить отзыв».', reply_markup: kb('⚙️ Открыть игру') });
     if (t === '/rules') return call('sendMessage', { chat_id: m.chat.id, text: 'Правила, очки карт и комбинации — в игре: раздел «Правила и обучение».', reply_markup: kb('📖 Открыть правила') });
     if (t === '/start' || t === '/play') return hello(m.chat.id);
     return call('sendMessage', { chat_id: m.chat.id, text: 'Нажмите кнопку, чтобы сесть за стол.', reply_markup: kb() });
@@ -49,7 +51,7 @@ module.exports = function startBot(opts) {
   (async () => {
     try {
       await call('deleteWebhook', {});
-      await call('setMyCommands', { commands: [{ command: 'start', description: 'Начать игру' }, { command: 'play', description: 'Открыть стол' }, { command: 'rules', description: 'Правила игры' }] });
+      await call('setMyCommands', { commands: [{ command: 'start', description: 'Начать игру' }, { command: 'play', description: 'Открыть стол' }, { command: 'rules', description: 'Правила игры' }, { command: 'privacy', description: 'Конфиденциальность и условия' }, { command: 'help', description: 'Поддержка' }] });
       await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: app } } });
       console.log('bot: ready');
     } catch (e) { console.log('bot setup:', clean(e.message)); }

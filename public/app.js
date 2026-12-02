@@ -23,9 +23,12 @@ const TG_LINK = 'https://t.me/KozelBuraBot/Bura';
 const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
 tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
 const tgStart = () => { const p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; return typeof p === 'string' && /^[A-Za-z0-9]{3,8}$/.test(p) ? p.toUpperCase() : null; };
+const BADW = /(хуй|хуе|хуя|хуи|пизд|бляд|блят|залуп|пидор|пидар|мудак|гандон|ебан|ебат|ебал|ёбан|ёбал|шлюх|сука|суки|fuck|shit|nigg|cunt|bitch)/i;
+const cleanName = s => { let n = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/(https?:\/\/\S*|t\.me\S*|www\.\S*|@\w+)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || BADW.test(n.replace(/[\s._\-*0]/g, '')) ? 'Игрок' : n; };
+const safeAva = (a, n) => /^g:\d{1,2}$/.test(a || '') ? a : 'g:' + ([...String(n || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 12;
 let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: 'g:0', st: {} };
 if (!/^(g:\d+|data:)/.test(P.ava || '')) P.ava = 'g:0';
-tg(w => { const u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name && (!P.name || P.name === 'Игрок')) { P.name = String(u.first_name).slice(0, 16); ls.set('bk_pf', P); } });
+tg(w => { const u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name && (!P.name || P.name === 'Игрок')) { P.name = cleanName(u.first_name); ls.set('bk_pf', P); } });
 if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P.xp = 0;
 const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
@@ -116,7 +119,7 @@ function netBadge(v) { $('#net').hidden = !(v && S && S.role !== 'local' && !$('
 
 // ---------- сессия ----------
 let S = null, gidC = 0;
-const seatsPub = () => S.seats.map(o => ({ name: o.name, ava: o.ava, kind: o.kind === 'peer' ? 'human' : o.kind === 'me' ? 'human' : o.kind, off: !!o.off }));
+const seatsPub = () => S.seats.map(o => ({ name: cleanName(o.name), ava: safeAva(o.ava, o.name), kind: o.kind === 'peer' ? 'human' : o.kind === 'me' ? 'human' : o.kind, off: !!o.off }));
 function botOcc(i) { return { kind: 'bot', name: BN[i % BN.length], ava: BA[i % BA.length] }; }
 function meOcc() { return { kind: 'me', name: P.name, ava: P.ava }; }
 function newSession(role, mode) {
@@ -218,7 +221,7 @@ function hostMsg(j) {
   }
   if (j.t === 'm' && j.m && typeof j.m === 'object') {
     const i = S.seats.findIndex(x => x.id === j.from); if (i < 0) return; const o = S.seats[i];
-    if (j.m.t === 'hello') { o.name = String(j.m.name || 'Гость').slice(0, 16); o.ava = typeof j.m.ava === 'string' && j.m.ava.length < 24000 && /^(g:\d{1,2}|data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)$/.test(j.m.ava) ? j.m.ava : 'g:3'; if (!S.started) broadcastLobby(); else sendGo(); }
+    if (j.m.t === 'hello') { o.name = cleanName(j.m.name || 'Гость'); o.ava = safeAva(j.m.ava, o.name); if (!S.started) broadcastLobby(); else sendGo(); }
     else if (S.started) hostAct(i, j.m);
   }
 }
@@ -253,8 +256,8 @@ function guestMsg(j) {
   if (j.t === 'host') { if (!j.on) toast('Хост потерял связь…'); return; }
   if (j.t !== 'm' || !j.m) return;
   const m = j.m;
-  if (m.t === 'lob') { S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
-  else if (m.t === 'go') { S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = m.seats; S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
+  if (m.t === 'lob') { S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
+  else if (m.t === 'go') { S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
 }
 
@@ -429,14 +432,14 @@ function profileM() {
   openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${avH(a)}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on">${avH(P.ava)}</button>` : ''}</div><label class="btn o" style="width:100%">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
   $('#avs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; P.ava = b.dataset.a; savP(); profileM(); homeUI(); };
   $('#pf').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); P.ava = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(u); savP(); profileM(); homeUI(); }; im.onerror = () => toast('Не удалось открыть фото'); im.src = u; };
-  $('#ok').onclick = () => { P.name = ($('#pn').value.trim() || 'Игрок').slice(0, 16); savP(); closeM(); homeUI(); };
+  $('#ok').onclick = () => { P.name = cleanName($('#pn').value); savP(); closeM(); homeUI(); };
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
-  <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
+  <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
   $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; document.body.dataset.th = ST.th; savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
