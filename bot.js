@@ -13,12 +13,21 @@ module.exports = function startBot(opts) {
     return j.result;
   }
   const kb = text => ({ inline_keyboard: [[{ text: text || '🎴 Играть', web_app: { url: app } }]] });
+  let bannerId = null;
+  async function hello(chat) {
+    const text = HELLO, reply_markup = kb();
+    try {
+      const r = await call('sendPhoto', { chat_id: chat, photo: bannerId || app.replace(/\/+$/, '') + '/promo/banner.jpg', caption: text, parse_mode: 'HTML', reply_markup });
+      if (!bannerId && r && r.photo && r.photo.length) bannerId = r.photo[r.photo.length - 1].file_id;
+      return r;
+    } catch (e) { console.log('bot photo:', clean(e.message)); bannerId = null; return call('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup }); }
+  }
   const HELLO = '🎴 <b>Бур-козёл</b>\n\nКарточная игра для компании: дуэль, трое на трое и команды 2×2. Играйте с друзьями или с ботами.\n\nТолько виртуальные монеты, без реальных ставок.';
   async function onMsg(m) {
     if (!m || !m.chat || m.chat.type !== 'private') return;
     const t = (m.text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
     if (t === '/rules') return call('sendMessage', { chat_id: m.chat.id, text: 'Правила, очки карт и комбинации — в игре: раздел «Правила и обучение».', reply_markup: kb('📖 Открыть правила') });
-    if (t === '/start' || t === '/play') return call('sendMessage', { chat_id: m.chat.id, text: HELLO, parse_mode: 'HTML', reply_markup: kb() });
+    if (t === '/start' || t === '/play') return hello(m.chat.id);
     return call('sendMessage', { chat_id: m.chat.id, text: 'Нажмите кнопку, чтобы сесть за стол.', reply_markup: kb() });
   }
   async function loop() {
