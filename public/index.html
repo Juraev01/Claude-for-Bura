@@ -268,6 +268,19 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 #tr .dk{left:286px;top:392px;transform:rotate(-5deg);z-index:2}
 #tr .tcd{left:300px;top:408px;transform:rotate(27deg);z-index:1;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 #tr .cnt{right:-10px;top:-9px}
+
+/* v4: плавность — без анимаций теней, слои на GPU */
+.avw{transition:none}.pn.turn .avw{filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.hc{will-change:transform;position:relative}
+.hc::before{content:"";position:absolute;left:8px;right:8px;top:2px;bottom:2px;border-radius:9px;box-shadow:0 0 14px 3px rgba(246,227,162,.95);opacity:0;transition:opacity .15s;pointer-events:none}
+.hc.on::before{opacity:1}.hc.on .cd{filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
+.pc{will-change:transform}
+.lane.win .pc{filter:drop-shadow(0 0 10px rgba(246,227,162,.95))}
+.pn .rg::after{content:"";position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 0 2px #f6e3a2,0 0 20px rgba(246,227,162,.8);opacity:0;pointer-events:none}
+.pn.turn .rg{box-shadow:0 4px 12px rgba(0,0,0,.5);animation:none}.pn.turn .rg::after{opacity:1;animation:pulo 1.5s infinite}
+#msg.my::after{animation:pulo 1.5s infinite}
+@keyframes pulo{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.pn.turn .rg::after,#msg.my::after{animation:none}}
 </style></head><body data-th="emerald">
 <div id="defs"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

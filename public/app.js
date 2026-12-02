@@ -33,6 +33,15 @@ let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
+
+// прогрев картинок: декодируем заранее, чтобы раздача и ходы не лагали
+(function warm() {
+  const ui = ['btn_gold', 'btn_dark', 'pill', 'plate_sq', 'badge_oval', 'coin', 'tag_gold', 'card_icon'].map(n => 'ui/' + n + '.webp');
+  const av = Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), pp = ['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp');
+  const q = [...ui, 'table_' + (ST && ST.th || 'emerald') + '.webp', ...Art.IMGS, ...pp, ...av];
+  const next = () => { const u = q.shift(); if (!u) return; const i = new Image(); i.src = u; (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(() => setTimeout(next, 20)); };
+  (window.requestIdleCallback || setTimeout)(next);
+})();
 const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
 
 // ---------- экраны ----------
@@ -300,22 +309,24 @@ function laneH(p, v, isNew, win) {
   const [x, y] = LANE[pos];
   return `<div class="lane ${pos}${p.beat ? '' : ' nb'}${win ? ' win' : ''}" data-pos="${pos}" data-new="${isNew ? 1 : 0}" style="left:${x}px;top:${y}px">${cards.map(c => `<div class="pc">${c}</div>`).join('')}${tag}</div>`;
 }
+const setH = (el, h) => { if (el._h !== h) { el.innerHTML = h; el._h = h; } };
 function render(v, sweep) {
   const n = v.n, ps = POS[n];
   // панели
-  const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); el.style.cssText = `left:${x}px;top:${y}px`; el.innerHTML = s >= 0 ? panel(s, pos, v) : ''; };
+  const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); const css = `left:${x}px;top:${y}px`; if (el._c !== css) { el.style.cssText = css; el._c = css; } setH(el, s >= 0 ? panel(s, pos, v) : ''); };
   put('#pTop', ps.includes('top') ? 'top' : null, 143, 72); put('#pL', ps.includes('left') ? 'left' : null, 24, 140); put('#pR', ps.includes('right') ? 'right' : null, 262, 140); put('#pMe', 'bottom', 143, 466);
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
-  $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`;
+  setH($('#tr'), (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`);
   $('#live').hidden = !(S && S.role !== 'local');
-  $('#inf').innerHTML = `<b>Партия ${v.round}</b><span>до ${v.thr} штрафных${v.eggs ? ` · <i class="egg">яйца ×${2 ** v.eggs}</i>` : ''}</span>`;
+  setH($('#inf'), `<b>Партия ${v.round}</b><span>до ${v.thr} штрафных${v.eggs ? ` · <i class="egg">яйца ×${2 ** v.eggs}</i>` : ''}</span>`);
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
   if (t) t.plays.forEach(p => { const id = tid + ':' + p.seat; const isNew = !S.seen.has(id); S.seen.add(id); ph += laneH(p, v, isNew, t.winner != null && p.seat === t.winner); });
-  $('#pit').innerHTML = ph;
-  $$('#pit .lane[data-new="1"]').forEach(l => { const [dx, dy] = OFF[l.dataset.pos]; [...l.querySelectorAll('.pc')].forEach((c, i) => c.animate([{ transform: `translate(${dx}px,${dy}px) scale(.8) rotate(${dx ? 0 : (i % 2 ? 8 : -8)}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 + i * 60, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' })); });
+  const psig = t ? v.trump + '|' + (t.kind || '') + '|' + t.plays.map(p => p.seat + ':' + (p.cards ? p.cards.map(c => c[0] * 9 + c[1]).join('.') : p.n) + ':' + (p.beat ? 1 : 0) + (t.winner === p.seat ? 'w' : '')).join('|') : '';
+  const pitNew = $('#pit')._sig !== psig; if (pitNew) { $('#pit').innerHTML = ph; $('#pit')._sig = psig; }
+  if (pitNew) $$('#pit .lane[data-new="1"]').forEach(l => { const [dx, dy] = OFF[l.dataset.pos]; [...l.querySelectorAll('.pc')].forEach((c, i) => c.animate([{ transform: `translate(${dx}px,${dy}px) scale(.8) rotate(${dx ? 0 : (i % 2 ? 8 : -8)}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 + i * 60, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' })); });
   if (sweep) {
     const sw = $('#sw'); sw.innerHTML = sweep.from; const [dx, dy] = OFF[posOf(sweep.to)];
     sw.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.55)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.5,0,.8,.4)' }).onfinish = () => { sw.innerHTML = ''; };
@@ -324,8 +335,20 @@ function render(v, sweep) {
   const hand = v.hand.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const keys = new Set(hand.map(c => c[0] * 9 + c[1]));
   S.sel = new Set([...S.sel].filter(k => keys.has(k)));
-  $('#hand').innerHTML = hand.map((c, i) => { const k = c[0] * 9 + c[1], m = i - (hand.length - 1) / 2; return `<button class="hc${S.sel.has(k) ? ' on' : ''}" style="--r:${(m * 3.2).toFixed(1)}deg;--y:${(m * m * 2.2).toFixed(1)}px" data-k="${k}" data-new="${S.prevHand.has(k) ? 0 : 1}" aria-label="${Art.RL[c[1]]}${Art.SU[c[0]]}">${Art.card(c[0], c[1], { tr: c[0] === v.trump })}</button>`; }).join('');
-  const nw = $$('#hand .hc[data-new="1"]'); nw.forEach((el, i) => el.animate([{ transform: 'translate(-200px,-300px) rotate(-25deg) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: i * 90, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }));
+  const hd = $('#hand');
+  [...hd.children].forEach(b => { if (!keys.has(+b.dataset.k) || b._t !== v.trump) b.remove(); });
+  const ex = new Map([...hd.children].map(b => [+b.dataset.k, b])), nw = [];
+  hand.forEach((c, i) => {
+    const k = c[0] * 9 + c[1], m = i - (hand.length - 1) / 2, rr = (m * 3.2).toFixed(1), yy = (m * m * 2.2).toFixed(1);
+    let b = ex.get(k), fresh = false;
+    if (!b) { const tp = document.createElement('template'); tp.innerHTML = `<button class="hc" data-k="${k}" aria-label="${Art.RL[c[1]]}${Art.SU[c[0]]}">${Art.card(c[0], c[1], { tr: c[0] === v.trump })}</button>`; b = tp.content.firstChild; b._t = v.trump; fresh = !S.prevHand.has(k); }
+    const st = `--r:${rr}deg;--y:${yy}px`; if (b._st !== st) { b.style.cssText = st; b._st = st; }
+    b._r = rr; b._y = yy;
+    if (hd.children[i] !== b) hd.insertBefore(b, hd.children[i] || null);
+    b.classList.toggle('on', S.sel.has(k));
+    if (fresh) nw.push(b);
+  });
+  nw.forEach((el, i) => el.animate([{ transform: 'translate(-200px,-300px) rotate(-25deg) scale(.5)', opacity: 0 }, { transform: `translateY(${el._y}px) rotate(${el._r}deg)`, opacity: 1 }], { duration: 520, delay: i * 90, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }));
   S.prevHand = keys;
   // статус и кнопка
   const my = v.phase === 'play' && v.turn === v.me && v.alive[v.me];
