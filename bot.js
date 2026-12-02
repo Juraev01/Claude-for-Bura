@@ -3,6 +3,11 @@
 module.exports = function startBot(opts) {
   const token = opts.token, app = opts.appUrl, base = opts.api || 'https://api.telegram.org';
   let off = 0, stopped = false, ctl = null;
+  const fs = require('fs'), path = require('path'), AF = opts.dataDir ? path.join(opts.dataDir, 'admins.json') : null;
+  let admins = [];
+  try { if (AF) admins = JSON.parse(fs.readFileSync(AF, 'utf8')); } catch (e) {}
+  if (opts.adminChat) admins = [...new Set([...admins, ...String(opts.adminChat).split(',').map(x => x.trim()).filter(Boolean)])];
+  const saveAdmins = () => { try { if (AF) fs.writeFileSync(AF, JSON.stringify(admins)); } catch (e) {} };
   const clean = s => String(s).split(token).join('***');
   async function call(method, body, sig) {
     const r = await fetch(base + '/bot' + token + '/' + method, {
@@ -26,6 +31,14 @@ module.exports = function startBot(opts) {
   async function onMsg(m) {
     if (!m || !m.chat || m.chat.type !== 'private') return;
     const t = (m.text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
+    if (t === '/admin') {
+      const k = (m.text || '').trim().split(/\s+/)[1] || '';
+      try { await call('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }); } catch (e) {}
+      if (!opts.adminKey || k !== opts.adminKey) return;
+      const id = String(m.chat.id); if (!admins.includes(id)) { admins.push(id); saveAdmins(); }
+      return call('sendMessage', { chat_id: m.chat.id, text: '✅ Вы получаете новые отзывы и сообщения об ошибках. Отключить: /admin_off' });
+    }
+    if (t === '/admin_off') { admins = admins.filter(x => x !== String(m.chat.id)); saveAdmins(); return call('sendMessage', { chat_id: m.chat.id, text: 'Уведомления выключены.' }); }
     if (t === '/privacy') return call('sendMessage', { chat_id: m.chat.id, text: 'Политика конфиденциальности: ' + app.replace(/\/+$/, '') + '/privacy.html\nУсловия использования: ' + app.replace(/\/+$/, '') + '/terms.html' });
     if (t === '/help' || t === '/support') return call('sendMessage', { chat_id: m.chat.id, text: 'Нашли ошибку или хотите написать нам? Откройте игру: Настройки → «Оставить отзыв».', reply_markup: kb('⚙️ Открыть игру') });
     if (t === '/rules') return call('sendMessage', { chat_id: m.chat.id, text: 'Правила, очки карт и комбинации — в игре: раздел «Правила и обучение».', reply_markup: kb('📖 Открыть правила') });
@@ -57,5 +70,7 @@ module.exports = function startBot(opts) {
     } catch (e) { console.log('bot setup:', clean(e.message)); }
     loop();
   })();
-  return () => { stopped = true; try { ctl && ctl.abort(); } catch (e) {} };
+  const stop = () => { stopped = true; try { ctl && ctl.abort(); } catch (e) {} };
+  stop.notify = text => { for (const id of admins) call('sendMessage', { chat_id: id, text: String(text).slice(0, 3500) }).catch(e => console.log('bot notify:', clean(e.message))); };
+  return stop;
 };

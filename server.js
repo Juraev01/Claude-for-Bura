@@ -41,6 +41,7 @@ const server = http.createServer((req, res) => {
     return body(req, res, j => {
       const text = clip(j.text, 2000).trim(); if (!text) { res.writeHead(400); return res.end('empty'); }
       append(FB, { t: new Date().toISOString(), text, contact: clip(j.contact, 120), ctx: clip(j.ctx, 300), ua: clip(req.headers['user-agent'], 200) });
+      if (stopBot && stopBot.notify) stopBot.notify('📝 Новый отзыв\n' + text + (j.contact ? '\n\nКонтакт: ' + clip(j.contact, 120) : '') + (j.ctx ? '\n(' + clip(j.ctx, 100) + ')' : ''));
       res.writeHead(200); res.end('ok');
     });
   }
@@ -164,7 +165,7 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
 let stopBot = null;
-if (process.env.BOT_TOKEN) stopBot = require('./bot')({ token: process.env.BOT_TOKEN, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+if (process.env.BOT_TOKEN) stopBot = require('./bot')({ token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {
   if (stopBot) stopBot();
