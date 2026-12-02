@@ -292,7 +292,7 @@ function panel(s, pos, v) {
   const me = s === S.me;
   const label = S.mode === 'teams' ? (me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (me ? 'Вы' : nameOf(s));
   const pct = Math.min(100, 100 * pn / v.thr);
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}${me ? `<div class="mt">Вы</div>` : ''}</div>${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}</div>${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());
