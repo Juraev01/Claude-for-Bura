@@ -105,5 +105,5 @@
   const CR = ['s0', 's1', 's2', 's3', 'st8', 'crw', 'mn', 's0', 's1', 's2', 's3', 'st8'];
   const crest = n => `<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><use href="#${CR[n % CR.length]}"/></svg>`;
   const suit = (s, z) => `<svg class="su${isRed(s) ? ' red' : ''}" viewBox="0 0 24 24" width="${z || 20}" height="${z || 20}" aria-hidden="true"><use href="#s${s}"/></svg>`;
-  root.Art = { pip: pipImg, DEFS: DEFS.replace('</defs></svg>', OUT + '</defs></svg>'), card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
+  root.Art = { IMGS: Object.values(CARDIMG).concat(BACKIMG), pip: pipImg, DEFS: DEFS.replace('</defs></svg>', OUT + '</defs></svg>'), card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
 })(window);
