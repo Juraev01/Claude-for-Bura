@@ -230,6 +230,20 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 #act:not(.go){color:#8d7c58;background:linear-gradient(#3a2f20,#241b11);box-shadow:inset 0 0 0 1px #6b5a38,0 6px 14px rgba(0,0,0,.4)}
 #msg,#msg.my{top:686px;height:26px;font:700 15px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#f6e3a2}
 #msg.my::after{width:80px;margin-top:1px}
+
+/* v3d: арт от Gemini — эмблемы и элементы интерфейса */
+.av.em{clip-path:none;background:none;border-radius:50%;object-fit:contain;display:block}.av.em::before{display:none}
+.tile .tpav i{background:none!important;box-shadow:none;opacity:1}.tile .tpav i img{width:100%;height:100%;display:block}
+.pn .rg::before{inset:5px;background:#0b1626}
+.pn .av{width:56px;height:56px}.pn .rg{width:66px;height:66px}
+#top .ico{width:42px;height:42px;border-radius:0;background:url(ui/plate_sq.webp) center/100% 100% no-repeat;box-shadow:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));color:#f1d98f}
+#inf{box-sizing:border-box;border:20px solid transparent;border-image:url(ui/pill.webp) 99 fill/20px stretch;background:none;box-shadow:none;height:46px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));left:92px;right:92px;top:26px;overflow:visible}
+.pn .mt{background:url(ui/tag_gold.webp) center/100% 100% no-repeat;border-radius:0;box-shadow:none;padding:3px 14px;color:#3a2506;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+#tr .tl{width:78px;height:78px;left:34px;top:420px;background:url(ui/coin.webp) center/100% 100% no-repeat;box-shadow:none;border-radius:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.55));font-size:6.5px;letter-spacing:.12em;gap:1px}
+#tr .tl .pimg{height:24px}
+#act,#act.go{box-sizing:border-box;border:20px solid transparent;border-image:url(ui/btn_gold.webp) 113 fill/21px stretch;background:none;box-shadow:none;height:50px;width:250px;left:70px;top:712px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));color:#3a2506;text-shadow:0 1px 0 rgba(255,255,255,.45);letter-spacing:.08em;font-size:16px;padding:0}
+#act:not(.go){border-image:url(ui/btn_dark.webp) 113 fill/21px stretch;background:none;box-shadow:none;color:#a89468;text-shadow:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+#act.go{animation:none}#act[disabled]{opacity:1}
 </style></head><body data-th="emerald">
 <div id="defs"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

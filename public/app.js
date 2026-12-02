@@ -33,7 +33,7 @@ let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
-const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><span class="av g${n % 8} ${cls || ''}">${Art.crest(n)}</span></span>`; };
+const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
 
 // ---------- экраны ----------
 function tgNav(n) { tg(w => { if (n === 'home') { w.BackButton.hide(); w.disableClosingConfirmation && w.disableClosingConfirmation(); } else { w.BackButton.show(); if (n === 'game') w.enableClosingConfirmation && w.enableClosingConfirmation(); } }); }
@@ -67,7 +67,7 @@ function homeUI() {
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
   $('#meT').innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#f6e3a2"><use href="#crw"/></svg>${wins() * 25}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
-  $('#topAv').innerHTML = [3, 7, 1, 5].map(n => `<i style="background:${['#2a559f', '#1c7c63', '#9b2b3e', '#1f8e99'][n % 4]}">${Art.crest(n)}</i>`).join('');
+  $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
 async function tgInvite() {
   const url = TG ? TG_LINK : location.origin + location.pathname, text = 'Сыграем в Бур-козёл? Заходи: ';
@@ -119,7 +119,7 @@ function endSession(keepNet) {
 // ---- локальная игра с ботами ----
 function startLocal(mode) {
   newSession('local', mode);
-  S.seats = [meOcc()]; for (let i = 1; i < S.n; i++) S.seats.push(botOcc(i + Math.floor(Math.random() * 3)));
+  S.seats = [meOcc()]; const bo = Math.floor(Math.random() * 8); for (let i = 1; i < S.n; i++) S.seats.push(botOcc(i + bo));
   const used = new Set(); S.seats.forEach((o, i) => { if (i) { while (used.has(o.name)) o.name = BN[Math.floor(Math.random() * BN.length)]; used.add(o.name); } });
   S.started = true; newGame(); scr('game'); fit();
 }
