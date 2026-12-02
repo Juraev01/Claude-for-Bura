@@ -14,14 +14,14 @@
   const combos = (h, n) => { const o = []; const f = (i, a) => { if (a.length === n) { o.push(a); return; } for (let k = i; k < h.length; k++) f(k + 1, [...a, h[k]]); }; f(0, []); return o; };
   const pf2 = (p, t) => (p >= 60 ? 0 : p >= 31 ? 2 : p >= 1 ? 4 : t ? 4 : 6);
   const pf3 = (p, t) => (p >= 40 ? 0 : p >= 21 ? 2 : p >= 1 ? 4 : t ? 4 : 6);
-  // 3 Бура, 2 «4 конца», 1 Молодка (4 карты одной не козырной масти), 0 Москва (4 туза), -1 нет
+  // 3 Бура, 2 «4 конца», 1 Молодка (4 карты одной не козырной масти), 0 Москва (3 туза, один из них козырной; 4-я карта любая), -1 нет
   function comboOf(h, t) {
     if (h.length !== 4) return -1;
     const n = h.filter(c => c.s === t).length;
     if (n === 4) return 3;
     if (n > 0 && h.every(c => c.r >= 7) && !h.every(c => c.r === 8)) return 2;
     if (n === 0 && h.every(c => c.s === h[0].s)) return 1;
-    if (h.every(c => c.r === 8)) return 0;
+    if (h.some(c => c.r === 8 && c.s === t) && h.filter(c => c.r === 8).length >= 3) return 0;
     return -1;
   }
 
