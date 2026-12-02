@@ -201,8 +201,16 @@ function hostMsg(j) {
   if (j.t === 'err') { toast(j.e === 'file' ? 'Онлайн работает только с сервера' : 'Сервер занят'); if (!S.code) { endSession(); scr('home'); } return; }
   if (j.t === 'created') {
     S.code = j.code; ss.set('bk_room', { role: 'h', code: j.code, token: j.token });
-    if (j.resumed) (j.peers || []).forEach(p => { const o = S.seats.find(x => x.id === p.id); if (o) { o.off = !p.on; } });
-    if (S.started) { sendGo(); pushAll(); drive(); } else lobbyUI(); return;
+    if (j.resumed) {
+      const ids = new Set((j.peers || []).map(p => p.id));
+      (j.peers || []).forEach(p => {
+        let o = S.seats.find(x => x.id === p.id);
+        if (!o && !S.started) { const i = S.seats.findIndex(x => x.kind === 'empty'); if (i >= 0) { o = S.seats[i] = { kind: 'peer', id: p.id, name: 'Гость', ava: 'g:3' }; Net.send({ t: 'to', id: p.id, m: { t: 'who' } }); } }
+        if (o) o.off = !p.on;
+      });
+      if (!S.started) S.seats.forEach((x, i) => { if (x.kind === 'peer' && !ids.has(x.id)) S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; });
+    }
+    if (S.started) { sendGo(); pushAll(); drive(); } else { lobbyUI(); broadcastLobby(); } return;
   }
   if (j.t === 'peer') {
     let o = S.seats.find(x => x.id === j.id);
@@ -257,6 +265,7 @@ function guestMsg(j) {
   if (j.t === 'host') { if (!j.on) toast('Хост потерял связь…'); return; }
   if (j.t !== 'm' || !j.m) return;
   const m = j.m;
+  if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); return; }
   if (m.t === 'lob') { S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
   else if (m.t === 'go') { S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }

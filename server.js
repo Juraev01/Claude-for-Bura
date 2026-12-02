@@ -167,7 +167,7 @@ wss.on('connection', (ws, req) => {
     const r = rooms.get(rc); if (!r) return;
     if (role === 'h' && r.host.ws === ws) {
       for (const g of r.guests.values()) send(g.ws, { t: 'host', on: false });
-      r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 90e3);
+      r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 300e3);
     } else if (role === 'g') {
       const g = r.guests.get(gid);
       if (g && g.ws === ws) { send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid), 120e3); }
