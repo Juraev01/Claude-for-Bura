@@ -28,6 +28,8 @@
 - ⏸ Уведомления в Telegram о критичных ошибках (сейчас только на странице /admin).
 - ⏸ Сбор отзывов о правилах у реальных игроков, затем правки правил.
 
+- ⏸ Уведомления в Telegram о запуске и перезапуске сервера (видеть каждый деплой и неожиданные падения). Альтернативы: уведомления Render (Account Settings → Notifications), сайт Render в Safari, сторонняя iOS-программа RenDeploy (официальной нет).
+
 ## 4. Дела владельца в @BotFather
 - Privacy Policy: ссылка https://burkozel-sgio.onrender.com/privacy.html (если есть пункт в «Edit Bot»).
 - /setdescription без слова «азарт»; /setabouttext (сделано).
