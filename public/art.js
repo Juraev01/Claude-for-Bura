@@ -69,7 +69,8 @@
     '0-5': 'cards/queen_spades.webp', '1-5': 'cards/queen_hearts.webp', '2-5': 'cards/queen_diamonds.webp', '3-5': 'cards/queen_clubs.webp'
   };
   const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
-  try { Object.values(CARDIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
+  const BACKIMG = 'cards/back.webp';
+  try { Object.values(CARDIMG).concat(BACKIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
   function card(s, r, o) {
     o = o || {};
     const im = CARDIMG[s + '-' + r];
@@ -90,6 +91,9 @@
     return `<svg class="cd s${s}${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${body}${idx}<g transform="rotate(180 50 70)">${idx}</g></g></svg>`;
   }
   function back(cls) {
+    return `<svg class="cd bk img${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><image href="${BACKIMG}" x="${KX}" y="0" width="${100 * KS}" height="140" preserveAspectRatio="xMidYMid meet"/></svg>`;
+  }
+  function backVector(cls) {
     const sm = (n, x, y) => `<use href="#s${n}" class="bks" x="${x - 5}" y="${y - 5}" width="10" height="10"/>`;
     return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/>` +
       `<g class="bke" fill="none" stroke-width=".7"><path d="M14 22Q14 14 22 14M86 22Q86 14 78 14M14 118Q14 126 22 126M86 118Q86 126 78 126"/></g><use href="#st8" class="bks" x="12" y="12" width="7" height="7"/><use href="#st8" class="bks" x="81" y="12" width="7" height="7"/><use href="#st8" class="bks" x="12" y="121" width="7" height="7"/><use href="#st8" class="bks" x="81" y="121" width="7" height="7"/>` +
