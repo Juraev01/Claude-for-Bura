@@ -35,13 +35,20 @@ const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
 
 // прогрев картинок: декодируем заранее, чтобы раздача и ходы не лагали
+const AS = { done: new Set(), keep: [], t0: Date.now() };
+function loadImg(u) { return new Promise(res => { if (AS.done.has(u)) return res(); const i = new Image(); i.decoding = 'async'; const f = () => { AS.done.add(u); res(); }; i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(f); }; i.onerror = f; i.src = u; AS.keep.push(i); }); }
+const assetsCrit = () => ['table_' + (ST && ST.th || 'emerald') + '.webp', Art.IMGS[Art.IMGS.length - 1], ...['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp'), ...Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), 'ui/btn_gold.webp', 'ui/btn_dark.webp', 'ui/pill.webp', 'ui/coin.webp', 'ui/card_icon.webp', 'ui2/tag.webp', 'ui2/cnt.webp', ...Art.IMGS];
+const assetsOK = () => Date.now() - AS.t0 > 20000 || assetsCrit().every(u => AS.done.has(u));
 (function warm() {
-  const ui = ['btn_gold', 'btn_dark', 'pill', 'plate_sq', 'badge_oval', 'coin', 'tag_gold', 'card_icon'].map(n => 'ui/' + n + '.webp');
-  const av = Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), pp = ['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp');
-  const q = [...ui, 'table_' + (ST && ST.th || 'emerald') + '.webp', ...Art.IMGS, ...pp, ...av];
-  const next = () => { const u = q.shift(); if (!u) return; const i = new Image(); i.src = u; (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(() => setTimeout(next, 20)); };
-  (window.requestIdleCallback || setTimeout)(next);
+  const q = [...new Set([...assetsCrit(), 'ui/plate_sq.webp', 'ui/badge_oval.webp', ...['emerald', 'royal', 'ruby', 'samarkand'].map(t => 'table_' + t + '.webp')])];
+  const w = () => { const u = q.shift(); if (!u) return; loadImg(u).then(w); };
+  for (let k = 0; k < 6; k++) w();
 })();
+function needAssets(cb) {
+  if (assetsOK()) return cb();
+  let l = $('#ldr'); if (l) l.hidden = false;
+  const t = setInterval(() => { if (assetsOK()) { clearInterval(t); if (l) l.hidden = true; cb(); } }, 120);
+}
 const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
 
 // ---------- экраны ----------
@@ -147,6 +154,7 @@ const humanSeats = () => S.seats.map((o, i) => (o.kind === 'me' || (o.kind === '
 function drive() {
   if (!S || !S.G || S.role === 'guest') return;
   clearTimeout(S.dt);
+  if (!assetsOK()) { const s1 = S; S.dt = setTimeout(() => { if (S === s1) drive(); }, 150); return; }
   const G = S.G, ph = G.phase, s0 = S;
   const go = (f, ms) => { S.dt = tmo(() => { if (S === s0) f(); }, ms * SC); };
   if (ph === 'combo') go(() => { G.reveal(); pushAll(); drive(); }, 1600);
@@ -284,6 +292,7 @@ const entOf = s => S.mode === 'teams' ? s % 2 : s;
 const nameOf = s => (S.seats[s] && S.seats[s].name) || '—';
 const nm = s => s === S.me ? 'Вы' : nameOf(s);
 function gotView(v) {
+  if (!assetsOK()) { const s0 = S; s0.pendV = v; if (!s0.pendW) { s0.pendW = 1; needAssets(() => { s0.pendW = 0; if (S === s0 && s0.pendV) { const pv2 = s0.pendV; s0.pendV = null; gotView(pv2); } }); } return; }
   const pv = S.V; S.V = v; S.me = v.me;
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;

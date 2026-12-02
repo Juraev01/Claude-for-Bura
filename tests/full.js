@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
     await p.goto('http://localhost:3111/?fast');
     await p.evaluate(m => { localStorage.setItem('bk_st', JSON.stringify({ th: 'royal', thr: 6, redeal: true })); }, mode);
     await p.reload();
-    await p.evaluate(m => window.__bk.startLocal(m), mode);
+    await p.evaluate(m => window.__bk.startLocal(m), mode); await p.waitForFunction(() => __bk.S && __bk.S.V, null, { timeout: 15000 });
     let over = false, steps = 0, overlaps = 0;
     const t0 = Date.now();
     while (!over && Date.now() - t0 < 70000) {
