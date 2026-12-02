@@ -403,7 +403,7 @@ function finale(v) {
   const m = $('#md'); if (m.dataset.k === 'fin') return;
   const win = v.over && v.over.winners.includes(v.me);
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
-  openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div><p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div style="font-size:54px;margin:8px 0">${win ? '🏆' : '🎴'}</div>` +
+  openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div><p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
     `<p style="color:var(--gold2);margin:0 0 10px">+${S.reward ? S.reward[0] : 0} монет · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<p class="hint">Хозяин комнаты может начать новую игру</p>' : '<button class="btn g" id="again" style="width:100%;margin-bottom:10px">Играть ещё</button>') + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) a.onclick = () => { closeM(); newGame(); sendGo(); pushAll(); };
   $('#tomenu').onclick = leave;
@@ -425,7 +425,7 @@ function profileM() {
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
-  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}" style="background:${t[2]}">${t[1]}</button>`).join('')}</div>
+  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
