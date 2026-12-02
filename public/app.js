@@ -22,7 +22,12 @@ const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== un
 const TG_LINK = 'https://t.me/KozelBuraBot/Bura';
 const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
 tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
-const tgStart = () => { const p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; return typeof p === 'string' && /^[A-Za-z0-9]{3,8}$/.test(p) ? p.toUpperCase() : null; };
+const tgStart = () => {
+  let p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param;
+  if (!p) { const m = /tgWebAppStartParam=([A-Za-z0-9_-]+)/.exec(location.hash + '&' + location.search); if (m) p = m[1]; }
+  if (typeof p === 'string' && /^r?_?([A-Za-z0-9]{3,8})$/.test(p)) { const c = /^([A-Za-z0-9]{3,8})$/.test(p) ? p : p.replace(/^r?_/, ''); return /^[A-Za-z0-9]{3,8}$/.test(c) ? c.toUpperCase() : null; }
+  return null;
+};
 const BADW = /(хуй|хуе|хуя|хуи|пизд|бляд|блят|залуп|пидор|пидар|мудак|гандон|ебан|ебат|ебал|ёбан|ёбал|шлюх|сука|суки|fuck|shit|nigg|cunt|bitch)/i;
 const cleanName = s => { let n = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/(https?:\/\/\S*|t\.me\S*|www\.\S*|@\w+)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || BADW.test(n.replace(/[\s._\-*0]/g, '')) ? 'Игрок' : n; };
 const safeAva = (a, n) => /^g:\d{1,2}$/.test(a || '') ? a : 'g:' + ([...String(n || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 12;
@@ -108,11 +113,20 @@ const Net = {
     let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return this.later(); }
     this.ws = ws;
     ws.onopen = () => { this.retry = 0; netBadge(false); ws.send(JSON.stringify(typeof this.first === 'function' ? this.first() : this.first)); clearInterval(this.pt); this.pt = setInterval(() => this.send({ t: 'ping' }), 20000); };
-    ws.onmessage = e => { let j; try { j = JSON.parse(e.data); } catch (_) { return; } try { this.on(j); } catch (x) { rep(x); } };
+    ws.onmessage = e => { this.heard = Date.now(); let j; try { j = JSON.parse(e.data); } catch (_) { return; } try { this.on(j); } catch (x) { rep(x); } };
     ws.onclose = () => { clearInterval(this.pt); if (this.ws === ws) { netBadge(true); this.later(); } };
     ws.onerror = () => {};
   },
-  later() { if (this.closed) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.conn(), Math.min(5000, 800 + this.retry++ * 700)); },
+  // после разворачивания окна сокет мог тихо умереть: проверяем и переподключаем сразу
+  check() {
+    if (this.closed) return;
+    const w = this.ws;
+    if (!w || w.readyState > 1) { clearTimeout(this.rt); this.retry = 0; this.conn(); return; }
+    if (w.readyState !== 1) return;
+    const t0 = this.last = Date.now(); this.send({ t: 'ping' }); clearTimeout(this.ck);
+    this.ck = setTimeout(() => { if (this.ws === w && !(this.heard > t0)) { try { w.onclose = null; w.close(); } catch (e) {} this.ws = null; clearTimeout(this.rt); this.retry = 0; netBadge(true); this.conn(); } }, 2500);
+  },
+  later() { if (this.closed) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.conn(), Math.min(4000, 250 + this.retry++ * 600)); },
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); },
   close() { this.closed = true; clearTimeout(this.rt); clearInterval(this.pt); const w = this.ws; this.ws = null; if (w) try { w.onclose = null; w.close(); } catch (e) {} netBadge(false); }
 };
@@ -498,12 +512,14 @@ $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };
 tg(w => w.BackButton.onClick(() => { if (!$('#md').firstChild && S) { if (S.role === 'local' || $('#gw').hidden === false) gameMenuM(); else $('#lbBack').click(); } else if ($('#md').firstChild) closeM(); else $('#jmenu').click(); }));
 function route() {
-  if (!location.hash && tgStart() && !S && !route.tg) { route.tg = 1; location.hash = '#r=' + tgStart(); return; }
+  if (!/^#r=/.test(location.hash) && tgStart() && !S && !route.tg) { route.tg = 1; location.hash = '#r=' + tgStart(); return; }
   const m = /^#r=([A-Za-z0-9]{3,8})$/.exec(location.hash);
   if (m && (!S || S.code !== m[1].toUpperCase())) { if (S) endSession(); scr('join'); $('#jc').textContent = m[1].toUpperCase(); $('#jm').textContent = ''; const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === m[1].toUpperCase()) startGuest(r.code); }
   else if (!m && !S) { scr('home'); homeUI(); }
 }
 addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.check(); });
+addEventListener('pageshow', () => Net.check()); addEventListener('online', () => Net.check()); addEventListener('focus', () => Net.check());
 fit(); route(); homeUI();
 document.addEventListener('contextmenu', e => e.preventDefault());
 window.__bk = { get S() { return S; }, startLocal };
