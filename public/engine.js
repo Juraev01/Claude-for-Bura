@@ -183,9 +183,31 @@
     const sc = a => a.reduce((x, c) => x + cost(c), 0);
     const byCost = (a, b) => sc(a) - sc(b);
     if (!t) {
-      let best = null;
-      for (let s = 0; s < 4; s++) { const gr = h.filter(c => c.s === s && c.r >= 7 && s !== tr); if (gr.length >= 2 && g.rng() < 0.5) best = gr; }
-      return best || [h.slice().sort((a, b) => cost(a) - cost(b))[0]];
+      // Ход несколькими картами одной масти: «верхушка» масти, которую нечем перебить, плюс изредка сброс мелочи
+      const known = h.concat(g.taken[seat] || [], g.tc ? [g.tc] : []);
+      const have = (s2, r2) => known.some(c => c.s === s2 && c.r === r2);
+      const trumpsLeft = 9 - known.filter(c => c.s === tr).length;
+      let best = null, bestV = 0;
+      for (let s2 = 0; s2 < 4; s2++) {
+        const gr = h.filter(c => c.s === s2).sort((a, b) => b.r - a.r);
+        for (let k = 2; k <= Math.min(3, gr.length); k++) {
+          const L = gr.slice(0, k);
+          let dom = true;
+          for (let r2 = L[k - 1].r + 1; r2 < 9; r2++) if (!have(s2, r2)) dom = false;
+          if (!dom || pts(L) < 10) continue;
+          const risk = s2 === tr || trumpsLeft === 0 ? 0 : Math.min(1, trumpsLeft / 7);
+          const prob = s2 === tr ? 0.9 : 0.95 - 0.5 * risk;
+          const v = pts(L) * prob;
+          if (g.rng() < prob && v > bestV) { best = L; bestV = v; }
+        }
+      }
+      if (best) return best;
+      // изредка выкладываем сразу две-три мелкие карты одной не козырной масти (сброс и маскировка)
+      for (let s2 = 0; s2 < 4; s2++) {
+        const junk = h.filter(c => c.s === s2 && s2 !== tr && c.r <= 3);
+        if (junk.length >= 2 && h.length === 4 && g.rng() < 0.22) return junk.slice(0, junk.length >= 3 && g.rng() < 0.3 ? 3 : 2);
+      }
+      return [h.slice().sort((a, b) => cost(a) - cost(b))[0]];
     }
     const cs = combos(h, t.need), top = t.plays[t.top];
     const mate = g.mode === 'teams' && top.seat !== seat && (top.seat % 2) === (seat % 2);
