@@ -50,7 +50,7 @@
     combosNow() { return this.hands.map((h, s) => (this.alive[s] ? comboOf(h, this.trump) : -1)); }
 
     startRound() {
-      this.round++; this.cb = null; this.rd = null; this.sum = null; this.trick = null; this.lastDraw = null;
+      this.round++; this.seen = []; this.cb = null; this.rd = null; this.sum = null; this.trick = null; this.lastDraw = null;
       this.first = this.nextAlive(this.first);
       let tries = 0;
       for (;;) {
@@ -98,7 +98,7 @@
       if (!t) t = this.trick = { leader: seat, need: real.length, order: this.order(seat), plays: [], top: -1, special: false };
       const beat = t.top < 0 ? true : wins(t.plays[t.top].cards, real, this.trump);
       t.plays.push({ seat, cards: real, beat });
-      if (beat) t.top = t.plays.length - 1;
+      if (beat) { t.top = t.plays.length - 1; (this.seen || (this.seen = [])).push(...real); }
       if (t.plays.length === t.order.length) { t.winner = t.plays[t.top].seat; this.phase = 'resolve'; }
       else this.turn = t.order[t.plays.length];
       return { ok: true, beat };
@@ -177,7 +177,7 @@
   }
 
   // ---------- боты ----------
-  function botMove(g, seat) {
+  function botMoveH(g, seat) {
     const h = g.hands[seat], t = g.trick, tr = g.trump;
     const cost = c => PT[c.r] + (c.s === tr ? 9 : 0) + c.r * 0.1;
     const sc = a => a.reduce((x, c) => x + cost(c), 0);
@@ -225,6 +225,60 @@
     return cs.slice().sort(byCost)[0];
   }
 
-  const api = { Game, botMove, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
+
+  // Сильный бот (дуэль): выбирает ход по множеству случайных раскладов скрытых карт соперника (метод Монте-Карло)
+  const MC = { ms: 200, worlds: 150, min: 10 };
+  function mcMove(g, seat) {
+    const opp = 1 - seat, h = g.hands[seat], t = g.trick, tr = g.trump;
+    let cand;
+    if (!t) {
+      cand = [];
+      for (let s = 0; s < 4; s++) { const gr = h.filter(c => c.s === s); for (let k = 1; k <= Math.min(3, gr.length); k++) combos(gr, k).forEach(x => cand.push(x)); }
+    } else cand = combos(h, t.need);
+    if (cand.length <= 1) return cand[0] || [h[0]];
+    const seen = g.seen || [], sk = new Set(seen.map(key));
+    h.forEach(c => sk.add(key(c)));
+    const deckN = g.deck.length, oppN = g.hands[opp].length;
+    const tcIn = g.tc && deckN > 0 ? g.tc : null; // козырная карта лежит внизу колоды
+    const forcedOpp = [];
+    if (g.tc && deckN === 0 && !sk.has(key(g.tc))) forcedOpp.push(g.tc);
+    if (tcIn) sk.add(key(tcIn));
+    if (t) t.plays.forEach(p => p.cards.forEach(c => sk.add(key(c))));
+    forcedOpp.forEach(c => sk.add(key(c)));
+    const pool = mkDeck().filter(c => !sk.has(key(c)));
+    const visible = new Set(seen.map(key));
+    const tot = new Float64Array(cand.length); let worlds = 0; const t0 = Date.now();
+    while (worlds < MC.worlds && (worlds < MC.min || Date.now() - t0 < MC.ms)) {
+      worlds++;
+      const pl = shuf(pool.slice(), g.rng);
+      const needOpp = oppN - forcedOpp.length, oh = forcedOpp.concat(pl.splice(0, Math.max(0, needOpp)));
+      const dk = pl.splice(0, tcIn ? deckN - 1 : deckN);
+      const deck = tcIn ? [tcIn, ...dk] : dk;
+      for (let i = 0; i < cand.length; i++) {
+        const c = Object.create(Game.prototype);
+        const hands = []; hands[seat] = h.slice(); hands[opp] = oh.slice();
+        const taken = []; taken[seat] = g.taken[seat].slice(); taken[opp] = g.taken[opp].filter(x => visible.has(key(x)));
+        Object.assign(c, { mode: g.mode, n: 2, thr: g.thr, redeal: false, rng: g.rng, alive: [true, true], pen: g.pen.slice(), eggs: g.eggs, round: g.round, over: null, sum: null, cb: null, rd: null, first: g.first,
+          hands, taken, tk: g.tk.slice(), deck: deck.slice(), phase: 'play', trump: tr, tc: g.tc, turn: g.turn, lastWinner: g.lastWinner, seen: [], lastDraw: null,
+          trick: t ? { leader: t.leader, need: t.need, order: t.order.slice(), plays: t.plays.map(p => ({ seat: p.seat, cards: p.cards.slice(), beat: p.beat })), top: t.top, special: false } : null });
+        if (!c.play(seat, cand[i]).ok) { tot[i] -= 1e6; continue; }
+        let guard = 0;
+        while (c.phase !== 'scored' && guard++ < 200) {
+          if (c.phase === 'combo') c.reveal();
+          else if (c.phase === 'resolve') c.collect();
+          else if (c.phase === 'play') c.play(c.turn, botMoveH(c, c.turn));
+          else break;
+        }
+        if (c.sum) tot[i] += c.sum.add[opp] - c.sum.add[seat];
+      }
+    }
+    let bi = 0; for (let i = 1; i < cand.length; i++) if (tot[i] > tot[bi]) bi = i;
+    return cand[bi];
+  }
+  function botMove(g, seat) {
+    if (g.mode === 'duel' && MC.on !== false && g.n === 2) { try { return mcMove(g, seat); } catch (e) {} }
+    return botMoveH(g, seat);
+  }
+  const api = { Game, botMove, botMoveH, MC, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
