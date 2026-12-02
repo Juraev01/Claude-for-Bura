@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const MODES = { duel: { n: 2, name: 'Дуэль 1×1' }, ffa: { n: 3, name: 'Втроём 1×1×1' }, teams: { n: 4, name: 'Парами 2×2' } };
 const POS = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
-const LANE = { bottom: [195, 410], top: [195, 190], left: [88, 300], right: [302, 300] };
+const LANE = { bottom: [195, 402], top: [195, 228], left: [88, 300], right: [302, 300] };
 const OFF = { bottom: [0, 190], top: [0, -190], left: [-230, 0], right: [230, 0] };
 const BN = ['Ваня', 'Азиз', 'Тимур', 'Сардор', 'Дилшод', 'Жасур', 'Рустам', 'Бекзод'], BA = ['g:1', 'g:2', 'g:3', 'g:4', 'g:5', 'g:6', 'g:7', 'g:8'];
 const AV = Array.from({ length: 12 }, (_, i) => 'g:' + i);
@@ -287,10 +287,12 @@ const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
   const o = S.seats[s] || { name: '?', ava: '' }, e = entOf(s), pn = v.pen[e];
   const out = !v.alive[s], turn = v.phase === 'play' && v.turn === s;
-  const cc = Array.from({ length: Math.min(4, v.hc[s]) }, () => '<i></i>').join('');
+  const cc = Array.from({ length: Math.min(4, v.hc[s]) }, () => '<u></u>').join('');
   const team = S.mode === 'teams' ? ' t' + (s % 2) : '';
-  const label = S.mode === 'teams' ? (s === S.me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (s === S.me ? 'Вы' : nameOf(s));
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${s === S.me ? ' me' : ''}">${avH(o.ava)}<div class="i"><div class="nm">${esc(label)}${o.off ? ' (нет связи)' : ''}</div><div class="pe">${out ? 'выбыл' : 'штраф ' + pn + '/' + v.thr}</div>${s === S.me ? `<div class="bar"><b style="width:${Math.min(100, 100 * pn / v.thr)}%"></b></div>` : `<div class="cc">${cc}</div>`}</div></div>`;
+  const me = s === S.me;
+  const label = S.mode === 'teams' ? (me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (me ? 'Вы' : nameOf(s));
+  const pct = Math.min(100, 100 * pn / v.thr);
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}${me ? `<div class="mt">Вы</div>` : ''}</div>${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());
@@ -302,12 +304,12 @@ function render(v, sweep) {
   const n = v.n, ps = POS[n];
   // панели
   const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); el.style.cssText = `left:${x}px;top:${y}px`; el.innerHTML = s >= 0 ? panel(s, pos, v) : ''; };
-  put('#pTop', ps.includes('top') ? 'top' : null, 138, 62); put('#pL', ps.includes('left') ? 'left' : null, 20, 148); put('#pR', ps.includes('right') ? 'right' : null, 258, 148); put('#pMe', 'bottom', 97, 456);
+  put('#pTop', ps.includes('top') ? 'top' : null, 143, 72); put('#pL', ps.includes('left') ? 'left' : null, 24, 140); put('#pR', ps.includes('right') ? 'right' : null, 262, 140); put('#pMe', 'bottom', 143, 450);
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
-  $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">КОЗЫРЬ<b>${Art.suit(v.trump, 11)} ${['ПИКИ', 'ЧЕРВИ', 'БУБНЫ', 'ТРЕФЫ'][v.trump]}</b></div>`;
+  $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`;
   $('#live').hidden = !(S && S.role !== 'local');
-  $('#inf').innerHTML = `<b>Партия ${v.round}</b>До ${v.thr} штрафных` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
+  $('#inf').innerHTML = `<b>Партия ${v.round}</b><span>до ${v.thr} штрафных${v.eggs ? ` · <i class="egg">яйца ×${2 ** v.eggs}</i>` : ''}</span>`;
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
