@@ -46,7 +46,7 @@ document.body.dataset.th = ST.th;
 // прогрев картинок: декодируем заранее, чтобы раздача и ходы не лагали
 const AS = { done: new Set(), keep: [], t0: Date.now() };
 function loadImg(u) { return new Promise(res => { if (AS.done.has(u)) return res(); const i = new Image(); i.decoding = 'async'; const f = () => { AS.done.add(u); res(); }; i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(f); }; i.onerror = f; i.src = u; AS.keep.push(i); }); }
-const tblUrl = t => 'table_' + t + '.webp' + (t === 'samarkand' ? '?v=4' : '');
+const tblUrl = t => 'table_' + t + '.webp' + (t === 'samarkand' ? '?v=5' : '');
 const assetsCrit = () => [tblUrl(ST && ST.th || 'emerald'), Art.IMGS[Art.IMGS.length - 1], ...['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp'), ...Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), 'ui/btn_gold.webp', 'ui/btn_dark.webp', 'ui/pill.webp', 'ui/coin.webp', 'ui/card_icon.webp', 'ui2/tag.webp', 'ui2/cnt.webp', ...Art.IMGS];
 const assetsOK = () => Date.now() - AS.t0 > 20000 || assetsCrit().every(u => AS.done.has(u));
 (function warm() {
