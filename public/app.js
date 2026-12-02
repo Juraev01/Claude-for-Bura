@@ -33,6 +33,7 @@ if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P
 const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
+if (!ST.lv) ST.lv = 'master';
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
@@ -142,7 +143,7 @@ function startLocal(mode) {
   S.started = true; newGame(); scr('game'); fit();
 }
 function newGame() {
-  S.G = new Engine.Game({ mode: S.mode, thr: ST.thr, redeal: ST.redeal });
+  S.G = new Engine.Game({ mode: S.mode, thr: ST.thr, redeal: ST.redeal }); S.G.level = ST.lv;
   S.gid = ++gidC + Date.now() % 100000; S.counted = false; S.ready = new Set(); S.sel = new Set(); S.seen = new Set(); S.prevHand = new Set(); S.prevV = null;
   S.G.startRound(); pushAll(); drive();
 }
@@ -437,10 +438,12 @@ function profileM() {
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  <label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
+  $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; document.body.dataset.th = ST.th; savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
 }

@@ -275,8 +275,15 @@
     let bi = 0; for (let i = 1; i < cand.length; i++) if (tot[i] > tot[bi]) bi = i;
     return cand[bi];
   }
+  // Уровни: easy (иногда ошибается), normal (простые правила), master (Монте-Карло, только дуэль)
   function botMove(g, seat) {
-    if (g.mode === 'duel' && MC.on !== false && g.n === 2) { try { return mcMove(g, seat); } catch (e) {} }
+    const lv = g.level || 'master';
+    if (lv === 'master' && g.mode === 'duel' && MC.on !== false && g.n === 2) { try { return mcMove(g, seat); } catch (e) {} }
+    if (lv === 'easy' && g.rng() < 0.35) {
+      const h = g.hands[seat], t = g.trick;
+      if (!t) { const gr = h.filter(c => c.s === h[Math.floor(g.rng() * h.length)].s), k = 1 + Math.floor(g.rng() * Math.min(2, gr.length)); return gr.slice(0, k); }
+      const cs = combos(h, t.need); return cs[Math.floor(g.rng() * cs.length)];
+    }
     return botMoveH(g, seat);
   }
   const api = { Game, botMove, botMoveH, MC, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
