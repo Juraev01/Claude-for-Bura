@@ -32,6 +32,7 @@ function body(req, res, cb, max) {
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
+const fileCache = new Map();
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), ip = ipOf(req);
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -68,10 +69,26 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent(u.pathname); if (p === '/') p = '/index.html';
   const f = path.normalize(path.join(PUB, p));
   if (!f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
-  fs.readFile(f, (e, d) => {
-    if (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(d);
+  fs.stat(f, (e0, st) => {
+    if (e0 || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
+    const ext = path.extname(f), key = f + ':' + st.mtimeMs + ':' + st.size;
+    let ent = fileCache.get(f);
+    const send = en => {
+      const img = /^\.(webp|png|jpe?g|gif|svg|ico|woff2?)$/.test(ext);
+      const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: en.etag, 'Cache-Control': img ? 'public, max-age=3600' : 'no-cache', Vary: 'Accept-Encoding' };
+      if (req.headers['if-none-match'] === en.etag) { res.writeHead(304, h); return res.end(); }
+      const gz = en.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      if (gz) h['Content-Encoding'] = 'gzip';
+      const body = gz ? en.gz : en.d; h['Content-Length'] = body.length;
+      res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
+    };
+    if (ent && ent.key === key) return send(ent);
+    fs.readFile(f, (e, d) => {
+      if (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
+      const text = /^\.(html|js|css|json|svg|txt|webmanifest)$/.test(ext);
+      ent = { key, d, etag: '"' + crypto.createHash('md5').update(d).digest('hex').slice(0, 20) + '"', gz: text && d.length > 800 ? require('zlib').gzipSync(d, { level: 9 }) : null };
+      fileCache.set(f, ent); send(ent);
+    });
   });
 });
 
