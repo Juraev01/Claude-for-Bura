@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const MODES = { duel: { n: 2, name: 'Дуэль 1×1' }, ffa: { n: 3, name: 'Втроём 1×1×1' }, teams: { n: 4, name: 'Парами 2×2' } };
 const POS = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
-const LANE = { bottom: [195, 410], top: [195, 190], left: [88, 300], right: [302, 300] };
+const LANE = { bottom: [195, 402], top: [195, 238], left: [88, 300], right: [302, 300] };
 const OFF = { bottom: [0, 190], top: [0, -190], left: [-230, 0], right: [230, 0] };
 const BN = ['Ваня', 'Азиз', 'Тимур', 'Сардор', 'Дилшод', 'Жасур', 'Рустам', 'Бекзод'], BA = ['g:1', 'g:2', 'g:3', 'g:4', 'g:5', 'g:6', 'g:7', 'g:8'];
 const AV = Array.from({ length: 12 }, (_, i) => 'g:' + i);
@@ -33,7 +33,7 @@ let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!P.st) P.st = {};
 const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
 document.body.dataset.th = ST.th;
-const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><span class="av g${n % 8} ${cls || ''}">${Art.crest(n)}</span></span>`; };
+const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
 
 // ---------- экраны ----------
 function tgNav(n) { tg(w => { if (n === 'home') { w.BackButton.hide(); w.disableClosingConfirmation && w.disableClosingConfirmation(); } else { w.BackButton.show(); if (n === 'game') w.enableClosingConfirmation && w.enableClosingConfirmation(); } }); }
@@ -67,6 +67,13 @@ function homeUI() {
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
   $('#meT').innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#f6e3a2"><use href="#crw"/></svg>${wins() * 25}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
+  $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
+}
+async function tgInvite() {
+  const url = TG ? TG_LINK : location.origin + location.pathname, text = 'Сыграем в Бур-козёл? Заходи: ';
+  if (TG) { tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text))); return; }
+  try { if (navigator.share) { await navigator.share({ title: 'Бур-козёл', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); } catch (e) { prompt('Скопируйте ссылку', url); }
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 1800); }
 
@@ -112,7 +119,7 @@ function endSession(keepNet) {
 // ---- локальная игра с ботами ----
 function startLocal(mode) {
   newSession('local', mode);
-  S.seats = [meOcc()]; for (let i = 1; i < S.n; i++) S.seats.push(botOcc(i + Math.floor(Math.random() * 3)));
+  S.seats = [meOcc()]; const bo = Math.floor(Math.random() * 8); for (let i = 1; i < S.n; i++) S.seats.push(botOcc(i + bo));
   const used = new Set(); S.seats.forEach((o, i) => { if (i) { while (used.has(o.name)) o.name = BN[Math.floor(Math.random() * BN.length)]; used.add(o.name); } });
   S.started = true; newGame(); scr('game'); fit();
 }
@@ -280,10 +287,12 @@ const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
   const o = S.seats[s] || { name: '?', ava: '' }, e = entOf(s), pn = v.pen[e];
   const out = !v.alive[s], turn = v.phase === 'play' && v.turn === s;
-  const cc = Array.from({ length: Math.min(4, v.hc[s]) }, () => '<i></i>').join('');
+  const cc = `<b class="bdg"><span>${v.hc[s]}</span><img src="ui/card_icon.webp" alt=""></b>`;
   const team = S.mode === 'teams' ? ' t' + (s % 2) : '';
-  const label = S.mode === 'teams' ? (s === S.me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (s === S.me ? 'Вы' : nameOf(s));
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${s === S.me ? ' me' : ''}">${avH(o.ava)}<div class="i"><div class="nm">${esc(label)}${o.off ? ' (нет связи)' : ''}</div><div class="pe">${out ? 'выбыл' : 'штраф ' + pn + '/' + v.thr}</div>${s === S.me ? `<div class="bar"><b style="width:${Math.min(100, 100 * pn / v.thr)}%"></b></div>` : `<div class="cc">${cc}</div>`}</div></div>`;
+  const me = s === S.me;
+  const label = S.mode === 'teams' ? (me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (me ? 'Вы' : nameOf(s));
+  const pct = Math.min(100, 100 * pn / v.thr);
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}</div>${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());
@@ -295,11 +304,12 @@ function render(v, sweep) {
   const n = v.n, ps = POS[n];
   // панели
   const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); el.style.cssText = `left:${x}px;top:${y}px`; el.innerHTML = s >= 0 ? panel(s, pos, v) : ''; };
-  put('#pTop', ps.includes('top') ? 'top' : null, 138, 62); put('#pL', ps.includes('left') ? 'left' : null, 20, 148); put('#pR', ps.includes('right') ? 'right' : null, 258, 148); put('#pMe', 'bottom', 97, 456);
+  put('#pTop', ps.includes('top') ? 'top' : null, 143, 72); put('#pL', ps.includes('left') ? 'left' : null, 24, 140); put('#pR', ps.includes('right') ? 'right' : null, 262, 140); put('#pMe', 'bottom', 143, 466);
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
-  $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="med${Art.isRed(v.trump) ? ' red' : ''}" title="Козырь"><svg viewBox="0 0 24 24"><use href="#s${v.trump}"/></svg></div>`;
-  $('#inf').innerHTML = `<b>Партия ${v.round}</b>До ${v.thr} штрафных<br>Козырь ${Art.suit(v.trump, 13)} ${['пики', 'червы', 'бубны', 'трефы'][v.trump]}` + (v.eggs ? `<br><span class="egg">Яйца ×${2 ** v.eggs}</span>` : '');
+  $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`;
+  $('#live').hidden = !(S && S.role !== 'local');
+  $('#inf').innerHTML = `<b>Партия ${v.round}</b><span>до ${v.thr} штрафных${v.eggs ? ` · <i class="egg">яйца ×${2 ** v.eggs}</i>` : ''}</span>`;
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
@@ -315,16 +325,16 @@ function render(v, sweep) {
   const keys = new Set(hand.map(c => c[0] * 9 + c[1]));
   S.sel = new Set([...S.sel].filter(k => keys.has(k)));
   $('#hand').innerHTML = hand.map((c, i) => { const k = c[0] * 9 + c[1], m = i - (hand.length - 1) / 2; return `<button class="hc${S.sel.has(k) ? ' on' : ''}" style="--r:${(m * 3.2).toFixed(1)}deg;--y:${(m * m * 2.2).toFixed(1)}px" data-k="${k}" data-new="${S.prevHand.has(k) ? 0 : 1}" aria-label="${Art.RL[c[1]]}${Art.SU[c[0]]}">${Art.card(c[0], c[1], { tr: c[0] === v.trump })}</button>`; }).join('');
-  const nw = $$('#hand .hc[data-new="1"]'); nw.forEach((el, i) => el.animate([{ transform: 'translate(-170px,-440px) rotate(-25deg) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: i * 90, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }));
+  const nw = $$('#hand .hc[data-new="1"]'); nw.forEach((el, i) => el.animate([{ transform: 'translate(-200px,-300px) rotate(-25deg) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: i * 90, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }));
   S.prevHand = keys;
   // статус и кнопка
   const my = v.phase === 'play' && v.turn === v.me && v.alive[v.me];
   let msg = '';
-  if (v.phase === 'play') msg = my ? (v.trick ? `Отбейте: ${v.trick.need} ${v.trick.need === 1 ? 'картой' : 'картами'}` : 'Ваш ход — одна масть, 1–4 карты') : `Ходит ${nameOf(v.turn)}…`;
+  if (v.phase === 'play') msg = my ? (v.trick ? `Отбейте: ${v.trick.need} ${v.trick.need === 1 ? 'картой' : 'картами'}` : 'Ваш ход') : `Ходит ${nameOf(v.turn)}…`;
   else if (v.phase === 'combo') msg = 'Комбинация!'; else if (v.phase === 'resolve' && t) msg = `Берёт ${nm(t.winner)}`;
   if (!v.alive[v.me] && v.phase !== 'over') msg = 'Вы выбыли — наблюдаете за игрой';
-  $('#msg').textContent = msg;
-  const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size;
+  $('#msg').textContent = msg; $('#msg').classList.toggle('my', !!my);
+  const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size; act.classList.toggle('go', !!my);
   // комбо-баннер
   const bn = $('#bn'), cbk = v.phase === 'combo' && v.cb ? v.cb : (v.phase === 'resolve' && t && t.special ? { kind: t.kind, winner: t.winner, multi: false } : null);
   if (cbk) { bn.hidden = false; bn.innerHTML = `<div><b class="gold">${esc(CNAME[cbk.kind])}!</b><span>${esc(nm(cbk.winner))}${cbk.multi ? ' · старшая комбинация' : ''}</span></div>`; } else bn.hidden = true;
@@ -395,7 +405,8 @@ function settingsM() {
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}" style="background:${t[2]}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
-  <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
+  <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
+  $('#fbk').onclick = feedbackM;
   $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; document.body.dataset.th = ST.th; savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
 }
@@ -431,9 +442,11 @@ function rulesM() {
   $('#ok').onclick = closeM;
 }
 // ---------- запуск ----------
-$('#meBtn').onclick = profileM; $('#bProf').onclick = profileM; $('#bFb').onclick = feedbackM;
+$('#meBtn').onclick = profileM;
+['#bTour', '#bShop', '#bDaily', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
+$('#bInv').onclick = () => tgInvite();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
-$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') modeM('net'); else if (t === 'rules') rulesM(); else if (t === 'set') settingsM(); else closeM(); });
+$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') modeM('net'); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };

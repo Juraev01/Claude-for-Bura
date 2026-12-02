@@ -16,19 +16,34 @@
 <symbol id="mn" viewBox="0 0 24 24"><path d="M15.5 2.5a9.5 9.5 0 1 0 6 16.9A8 8 0 0 1 15.5 2.5z" fill="currentColor"/></symbol>
 <pattern id="bk8" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M3.5 3.5H14.5V14.5H3.5ZM9 1.2L16.8 9L9 16.8L1.2 9Z" fill="none" stroke="#e8c877" stroke-opacity=".5" stroke-width=".55"/><circle cx="9" cy="9" r="1.1" fill="#e8c877" fill-opacity=".55"/></pattern>
 <linearGradient id="trg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbea"/><stop offset=".6" stop-color="#f6e6ad"/><stop offset="1" stop-color="#ead594"/></linearGradient>
-<linearGradient id="pap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset=".65" stop-color="#f9f5ea"/><stop offset="1" stop-color="#ece5d3"/></linearGradient>
+<linearGradient id="pap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcf2da"/><stop offset=".55" stop-color="#f8e9cc"/><stop offset="1" stop-color="#f1dfba"/></linearGradient>
 <pattern id="bkp" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H9M0 0V9" stroke="#e8c877" stroke-opacity=".3" stroke-width=".55" fill="none"/></pattern>
 </defs></svg>`;
+  // контурные копии мастей для ажурной отделки тузов
+  const OUT = [0, 1, 2, 3].map(n => { const m = DEFS.match(new RegExp('<symbol id="s' + n + '" viewBox="0 0 24 24">([\\s\\S]*?)</symbol>')); return `<symbol id="o${n}" viewBox="0 0 24 24">${m[1].replace(/fill="currentColor"/g, 'fill="none" stroke="currentColor" stroke-width=".55" stroke-linejoin="round"')}</symbol>`; }).join('');
 
-  // ---- портреты (двойные фигуры) ----
-  const SK = '#f4dcc0', GD = '#d9a62e', RD = '#b3261e', BL = '#26457f', DK = '#3a2a1d';
+  // ---- портреты (двойные фигуры), цвета и оружие зависят от масти ----
+  const SK = '#f4dcc0', GD = '#d9a62e', ST = 'currentColor';
+  const PAL = [
+    { robe: '#2a3556', dark: '#1b2340', cloak: '#efe9d9', trim: '#cfd5e3', hair: '#3a2a1d', beard: '#4a3a2a', gem: '#5aa0e6' },
+    { robe: '#b3261e', dark: '#7d1812', cloak: '#f4eddc', trim: '#e8c877', hair: '#8a5a2d', beard: '#d9d3c5', gem: '#2f8f5b' },
+    { robe: '#26508f', dark: '#17325f', cloak: '#d9822b', trim: '#e8c877', hair: '#6a4a22', beard: '#6a4a22', gem: '#d33a3a' },
+    { robe: '#6b4a22', dark: '#4a3016', cloak: '#2f7a5c', trim: '#e8c877', hair: '#c9a24a', beard: '#c9a24a', gem: '#d33a3a' }
+  ];
   const EY = `<circle cx='15.4' cy='14' r='.75' fill='#222'/><circle cx='20.6' cy='14' r='.75' fill='#222'/>`;
   const DBL = h => `<g>${h}</g><g transform='rotate(180 18 37)'>${h}</g><path d='M0 37H36' stroke='currentColor' stroke-width='.5' opacity='.35'/>`;
-  const ART = {
-    6: DBL(`<path d='M2 36Q3 26 18 24Q33 26 34 36Z' fill='${BL}' stroke='currentColor' stroke-width='.5'/><path d='M2 36Q3 28 9 26L12 36ZM34 36Q33 28 27 26L24 36Z' fill='${RD}'/><path d='M10 27Q18 34 26 27L24 30Q18 35 12 30Z' fill='${GD}'/><rect x='15.5' y='20' width='5' height='6' fill='${SK}'/><ellipse cx='18' cy='15' rx='6' ry='7.2' fill='${SK}' stroke='currentColor' stroke-width='.5'/><path d='M12.2 16Q12 27 18 27.5Q24 27 23.8 16Q21.5 20 18 20Q14.5 20 12.2 16Z' fill='${DK}'/>${EY}<path d='M11.5 9L12.5 1.5L15.5 5L18 .5L20.5 5L23.5 1.5L24.5 9Z' fill='${GD}' stroke='currentColor' stroke-width='.5' stroke-linejoin='round'/><circle cx='18' cy='6.8' r='1' fill='${RD}'/><path d='M30 36V12' stroke='${GD}' stroke-width='1.2'/><circle cx='30' cy='10.5' r='1.8' fill='${GD}'/>`),
-    5: DBL(`<path d='M10.5 24Q6.5 8 18 5.5Q29.5 8 25.5 24Q27 31 24 36L12 36Q9 31 10.5 24Z' fill='#7a4a1d'/><path d='M3 36Q5 26 18 25Q31 26 33 36Z' fill='${RD}' stroke='currentColor' stroke-width='.5'/><path d='M11 27Q18 34 25 27' fill='none' stroke='${GD}' stroke-width='1.6'/><circle cx='14' cy='30' r='.9' fill='#fff'/><circle cx='18' cy='31.5' r='.9' fill='#fff'/><circle cx='22' cy='30' r='.9' fill='#fff'/><rect x='15.5' y='20' width='5' height='6' fill='${SK}'/><ellipse cx='18' cy='15' rx='5.8' ry='7' fill='${SK}' stroke='currentColor' stroke-width='.5'/>${EY}<path d='M16 19Q18 20.8 20 19' fill='none' stroke='#c0392b' stroke-width='1'/><path d='M12 8.5L13 3.5L15.5 6.5L18 2L20.5 6.5L23 3.5L24 8.5Z' fill='${GD}' stroke='currentColor' stroke-width='.5' stroke-linejoin='round'/><circle cx='18' cy='5' r='.9' fill='${RD}'/><circle cx='30' cy='29' r='2.6' fill='#e04a5a'/><circle cx='30' cy='29' r='1' fill='#b3261e'/>`),
-    4: DBL(`<path d='M3 36Q5 26 18 25Q31 26 33 36Z' fill='${BL}' stroke='currentColor' stroke-width='.5'/><path d='M18 25V36' stroke='${GD}' stroke-width='2'/><path d='M3 36Q4 29 9 27L11 36Z' fill='${RD}'/><rect x='15.5' y='20' width='5' height='6' fill='${SK}'/><path d='M9.8 25Q8 9 18 7.5Q28 9 26.2 25Q22 21 18 21Q14 21 9.8 25Z' fill='#7a4a1d'/><ellipse cx='18' cy='15.5' rx='5.5' ry='6.5' fill='${SK}' stroke='currentColor' stroke-width='.5'/><path d='M12.4 12.5Q18 9 23.6 12.5Q18 11 12.4 12.5Z' fill='#7a4a1d'/>${EY}<path d='M16.4 19.5Q18 20.6 19.6 19.5' fill='none' stroke='#8a4b3a' stroke-width='.8'/><path d='M9.5 10Q10 2.5 20 3.5Q27.5 4.5 26.5 10.5Q18 7.5 9.5 10Z' fill='${RD}' stroke='currentColor' stroke-width='.5'/><path d='M24 5.5Q33 .5 33.5 8Q30 4.5 24 5.5Z' fill='${GD}'/><path d='M31 36V12' stroke='#c9c9c9' stroke-width='1'/><path d='M31 12L28.5 15L31 17Z' fill='#c9c9c9'/>`)
-  };
+  const WEP = [
+    `<path d='M31 36V9' stroke='#cfd3da' stroke-width='1.3'/><path d='M31 9l-1.6 2.2h3.2z' fill='#cfd3da'/><path d='M28.4 27h5.2' stroke='${GD}' stroke-width='1.5'/>`,
+    `<path d='M31 36V12' stroke='${GD}' stroke-width='1.2'/><circle cx='31' cy='10.3' r='2.1' fill='${GD}' stroke='#8f6c24' stroke-width='.4'/><path d='M29.6 10.3h2.8M31 8.9v2.8' stroke='#b3261e' stroke-width='.5'/>`,
+    `<path d='M31 36V10' stroke='#8a6a3d' stroke-width='1.1'/><path d='M31 3.5l-2.2 7.5h4.4z' fill='#cfd3da' stroke='#8d939e' stroke-width='.3'/>`,
+    `<path d='M31 36V13' stroke='#6b4a22' stroke-width='1.2'/><g fill='${GD}'><circle cx='31' cy='9.8' r='1.8'/><circle cx='28.9' cy='12.4' r='1.8'/><circle cx='33.1' cy='12.4' r='1.8'/></g>`
+  ];
+  const shoulders = p => `<path d='M2 36Q3 26 18 24Q33 26 34 36Z' fill='${p.robe}' stroke='${ST}' stroke-width='.5'/><path d='M2 36Q3 28 9 26L12 36ZM34 36Q33 28 27 26L24 36Z' fill='${p.cloak}' stroke='${ST}' stroke-width='.3'/><path d='M18 25V36' stroke='${p.trim}' stroke-width='1.6'/><path d='M12 27.5Q18 33 24 27.5L24.4 30Q18 35.5 11.6 30Z' fill='#f7f1e3'/><g fill='#222'><circle cx='14' cy='31' r='.45'/><circle cx='18' cy='33.1' r='.45'/><circle cx='22' cy='31' r='.45'/></g><rect x='15.5' y='20' width='5' height='6' fill='${SK}'/>`;
+  const crown = (p, y) => `<path d='M11.5 ${y + 7.5}L12.5 ${y}L15.5 ${y + 3.5}L18 ${y - 1}L20.5 ${y + 3.5}L23.5 ${y}L24.5 ${y + 7.5}Z' fill='${GD}' stroke='${ST}' stroke-width='.5' stroke-linejoin='round'/><circle cx='18' cy='${y + 5.2}' r='1.1' fill='${p.gem}'/><circle cx='13.6' cy='${y + 5.6}' r='.6' fill='#fff'/><circle cx='22.4' cy='${y + 5.6}' r='.6' fill='#fff'/>`;
+  const KING = (s) => { const p = PAL[s]; return DBL(`${shoulders(p)}<ellipse cx='18' cy='15' rx='6' ry='7.2' fill='${SK}' stroke='${ST}' stroke-width='.5'/><path d='M12.2 15.5Q12 28 18 28.5Q24 28 23.8 15.5Q21.5 20.5 18 20.5Q14.5 20.5 12.2 15.5Z' fill='${p.beard}'/><path d='M15.6 20.4Q18 19.2 20.4 20.4' fill='none' stroke='${p.dark}' stroke-width='.5'/>${EY}${crown(p, 1.5)}${WEP[s]}`); };
+  const QUEEN = (s) => { const p = PAL[s]; return DBL(`<path d='M10.5 24Q6.5 8 18 5.5Q29.5 8 25.5 24Q27 31 24 36L12 36Q9 31 10.5 24Z' fill='${p.hair}'/>${shoulders(p)}<ellipse cx='18' cy='15' rx='5.8' ry='7' fill='${SK}' stroke='${ST}' stroke-width='.5'/>${EY}<path d='M16 19Q18 20.8 20 19' fill='none' stroke='#c0392b' stroke-width='1'/><path d='M9 8Q18 .5 27 8L26 24Q24 14 18 8Q12 14 10 24Z' fill='${p.cloak}' opacity='.55'/>${crown(p, 2.5)}<path d='M12 27Q18 31.5 24 27' fill='none' stroke='#fff' stroke-width='1' stroke-dasharray='1.2 1'/><circle cx='30' cy='29' r='2.6' fill='${s === 1 ? '#e04a5a' : p.trim}'/><circle cx='30' cy='29' r='1' fill='${p.dark}'/>`); };
+  const JACK = (s) => { const p = PAL[s]; return DBL(`${shoulders(p)}<path d='M9.8 25Q8 9 18 7.5Q28 9 26.2 25Q22 21 18 21Q14 21 9.8 25Z' fill='${p.hair}'/><ellipse cx='18' cy='15.5' rx='5.5' ry='6.5' fill='${SK}' stroke='${ST}' stroke-width='.5'/><path d='M12.4 12.5Q18 9 23.6 12.5Q18 11 12.4 12.5Z' fill='${p.hair}'/>${EY}<path d='M16.4 19.5Q18 20.6 19.6 19.5' fill='none' stroke='#8a4b3a' stroke-width='.8'/><path d='M9.5 10Q10 2.5 20 3.5Q27.5 4.5 26.5 10.5Q18 7.5 9.5 10Z' fill='${p.dark === '#17325f' ? '#b3261e' : p.robe}' stroke='${ST}' stroke-width='.5'/><path d='M24 5.5Q33 .5 33.5 8Q30 4.5 24 5.5Z' fill='${p.trim}'/>${WEP[(s + 2) % 4].replace(/31/g, '31')}`); };
+  const ART = { 4: JACK, 5: QUEEN, 6: KING };
 
   // ---- раскладка значков на 100x140 ----
   const L = 36, C = 50, R = 64;
@@ -41,21 +56,54 @@
   };
   const pip = (s, x, y, z) => `<use href="#s${s}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"${y > 72 ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
+  // Готовые картинки карт (пропорции 2:3). Добавьте файл в public/cards и строку сюда.
+  const CARDIMG = {
+    '0-8': 'cards/ace_spades.webp', '1-8': 'cards/ace_hearts.webp', '2-8': 'cards/ace_diamonds.webp', '3-8': 'cards/ace_clubs.webp',
+    '0-6': 'cards/king_spades.webp', '1-6': 'cards/king_hearts.webp', '2-6': 'cards/king_diamonds.webp', '3-6': 'cards/king_clubs.webp',
+    '0-3': 'cards/nine_spades.webp', '1-3': 'cards/nine_hearts.webp', '2-3': 'cards/nine_diamonds.webp', '3-3': 'cards/nine_clubs.webp',
+    '0-2': 'cards/eight_spades.webp', '1-2': 'cards/eight_hearts.webp', '2-2': 'cards/eight_diamonds.webp', '3-2': 'cards/eight_clubs.webp',
+    '0-1': 'cards/seven_spades.webp', '1-1': 'cards/seven_hearts.webp', '2-1': 'cards/seven_diamonds.webp', '3-1': 'cards/seven_clubs.webp',
+    '0-0': 'cards/six_spades.webp', '1-0': 'cards/six_hearts.webp', '2-0': 'cards/six_diamonds.webp', '3-0': 'cards/six_clubs.webp',
+    '0-4': 'cards/jack_spades.webp', '1-4': 'cards/jack_hearts.webp', '2-4': 'cards/jack_diamonds.webp', '3-4': 'cards/jack_clubs.webp',
+    '0-7': 'cards/ten_spades.webp', '1-7': 'cards/ten_hearts.webp', '2-7': 'cards/ten_diamonds.webp', '3-7': 'cards/ten_clubs.webp',
+    '0-5': 'cards/queen_spades.webp', '1-5': 'cards/queen_hearts.webp', '2-5': 'cards/queen_diamonds.webp', '3-5': 'cards/queen_clubs.webp'
+  };
+  const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
+  const BACKIMG = 'cards/back.webp';
+  const PIPS_IMG = ['spades', 'hearts', 'diamonds', 'clubs'];
+  const pipImg = (s, cls) => `<img class="pimg${cls ? ' ' + cls : ''}" src="cards/pip_${PIPS_IMG[s]}.webp" alt="" draggable="false">`;
+  try { Object.values(CARDIMG).concat(BACKIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
   function card(s, r, o) {
     o = o || {};
+    const im = CARDIMG[s + '-' + r];
+    if (im) return `<svg class="cd s${s}${isRed(s) ? ' red' : ''} img${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${RL[r]}${SU[s]}"><image href="${im}" x="${KX}" y="0" width="${100 * KS}" height="140" preserveAspectRatio="xMidYMid meet"/></svg>`;
     const lab = RL[r], face = r >= 4 && r <= 6, big = lab.length > 1;
     const idx = `<text class="ix" x="14" y="${big ? 24 : 25}" text-anchor="middle" font-size="${big ? 19 : 24}">${lab}</text><use href="#s${s}" x="6" y="30" width="16" height="16"/>`;
     let body = '';
-    if (face) body = `<rect class="fr" x="25" y="11" width="62" height="118" rx="5" stroke="#b8923a" stroke-width="1.2"/><rect x="27.5" y="13.5" width="57" height="113" rx="3.5" fill="none" stroke="#b8923a" stroke-width=".5"/><svg x="28" y="14" width="56" height="112" viewBox="0 0 36 74" preserveAspectRatio="xMidYMid meet" overflow="hidden">${ART[r]}</svg>`;
-    else if (r === 8) body = pip(s, 54, 70, s === 0 ? 54 : 46).replace(' transform="rotate(180 54 70)"', '');
+    if (face) body = `<rect class="fr" x="23" y="11" width="54" height="118" rx="5" stroke="#b8923a" stroke-width="1.2"/><rect x="25.5" y="13.5" width="49" height="113" rx="3.5" fill="none" stroke="#b8923a" stroke-width=".5"/><svg x="26" y="14" width="48" height="112" viewBox="0 0 36 74" preserveAspectRatio="xMidYMid meet" overflow="hidden">${ART[r](s)}</svg>`;
+    else if (r === 8) {
+      const z = s === 0 ? 76 : 68, cx = 52, cy = 70, gold = 'style="color:#f0d98a"';
+      body = `<rect x="24" y="17" width="60" height="106" rx="10" fill="none" stroke="#b8923a" stroke-width=".6" opacity=".55"/><path d="M54 20v7M54 113v7M29 70h7M72 70h7" stroke="#b8923a" stroke-width=".8" opacity=".6"/><circle cx="54" cy="20" r="1.4" fill="#b8923a"/><circle cx="54" cy="120" r="1.4" fill="#b8923a"/>` +
+        `<use href="#s${s}" x="${cx - z / 2}" y="${cy - z / 2}" width="${z}" height="${z}"/>` +
+        `<use href="#o${s}" ${gold} x="${cx - z * .3}" y="${cy - z * .3 + (s === 3 ? 2 : 0)}" width="${z * .6}" height="${z * .6}" opacity=".9"/>` +
+        `<use href="#o${s}" ${gold} x="${cx - z * .16}" y="${cy - z * .16 + (s === 3 ? 2 : 0)}" width="${z * .32}" height="${z * .32}" opacity=".75"/>` +
+        `<circle cx="${cx}" cy="${cy + (s === 3 ? 2 : 0)}" r="1.3" fill="#f0d98a"/>`;
+    }
     else body = PIPS[r === 7 ? 7 : r].map(p => pip(s, p[0] + 3, p[1], 19)).join('');
-    return `<svg class="cd${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
+    return `<svg class="cd s${s}${isRed(s) ? ' red' : ''}${o.tr ? ' tr' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 100 140" role="img" aria-label="${lab}${SU[s]}"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bg" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect class="in" x="4" y="4" width="92" height="132" rx="6.5" fill="none"/>${body}${idx}<g transform="rotate(180 50 70)">${idx}</g></g></svg>`;
   }
   function back(cls) {
-    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/><g transform="translate(50 70)"><circle class="bkc" r="21"/><circle class="bke" r="21" fill="none"/><circle class="bke" r="17.5" fill="none" stroke-width=".6"/><use href="#st8" class="bks" x="-13" y="-13" width="26" height="26"/></g></svg>`;
+    return `<svg class="cd bk img${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><image href="${BACKIMG}" x="${KX}" y="0" width="${100 * KS}" height="140" preserveAspectRatio="xMidYMid meet"/></svg>`;
+  }
+  function backVector(cls) {
+    const sm = (n, x, y) => `<use href="#s${n}" class="bks" x="${x - 5}" y="${y - 5}" width="10" height="10"/>`;
+    return `<svg class="cd bk${cls ? ' ' + cls : ''}" viewBox="0 0 100 140" aria-hidden="true"><g transform="translate(${KX} 0) scale(${KS} 1)"><rect class="bkb" x=".6" y=".6" width="98.8" height="138.8" rx="9"/><rect x="6" y="6" width="88" height="128" rx="5" fill="url(#bk8)"/><rect class="bki" x="6" y="6" width="88" height="128" rx="5" fill="none"/><rect class="bki" x="9.5" y="9.5" width="81" height="121" rx="3" fill="none" stroke-width=".5"/>` +
+      `<g class="bke" fill="none" stroke-width=".7"><path d="M14 22Q14 14 22 14M86 22Q86 14 78 14M14 118Q14 126 22 126M86 118Q86 126 78 126"/></g><use href="#st8" class="bks" x="12" y="12" width="7" height="7"/><use href="#st8" class="bks" x="81" y="12" width="7" height="7"/><use href="#st8" class="bks" x="12" y="121" width="7" height="7"/><use href="#st8" class="bks" x="81" y="121" width="7" height="7"/>` +
+      `<g transform="translate(50 70)"><path class="bke" d="M0 -40L14 -24L0 -8L-14 -24Z M0 40L14 24L0 8L-14 24Z" fill="none" stroke-width=".7" opacity=".8"/><circle class="bkc" r="22"/><circle class="bke" r="22" fill="none"/><circle class="bke" r="18.5" fill="none" stroke-width=".6"/><text class="bkt" y="9.5" text-anchor="middle" font-size="27">Б</text></g>` +
+      sm(0, 50, 36) + sm(1, 24, 70) + sm(3, 76, 70) + sm(2, 50, 104) + `</g></svg>`;
   }
   const CR = ['s0', 's1', 's2', 's3', 'st8', 'crw', 'mn', 's0', 's1', 's2', 's3', 'st8'];
   const crest = n => `<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><use href="#${CR[n % CR.length]}"/></svg>`;
   const suit = (s, z) => `<svg class="su${isRed(s) ? ' red' : ''}" viewBox="0 0 24 24" width="${z || 20}" height="${z || 20}" aria-hidden="true"><use href="#s${s}"/></svg>`;
-  root.Art = { DEFS, card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
+  root.Art = { pip: pipImg, DEFS: DEFS.replace('</defs></svg>', OUT + '</defs></svg>'), card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
 })(window);
