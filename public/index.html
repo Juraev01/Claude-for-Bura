@@ -127,7 +127,7 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 #st{position:absolute;left:50%;top:50%;width:390px;height:780px;transform-origin:50% 50%;border-radius:26px;overflow:hidden;background:radial-gradient(120% 80% at 50% 45%,#12373b 0,#0b1d27 55%,#070d15 100%);box-shadow:0 0 0 1px rgba(201,161,74,.5),0 30px 80px rgba(0,0,0,.85)}
 #tbl{position:absolute;inset:0;width:390px;height:780px}
 #st>*:not(#tbl){position:absolute}
-.tbi{left:0;top:0;width:390px;height:780px;pointer-events:none;display:none}[data-th=emerald] #tbi-emerald,[data-th=royal] #tbi-royal,[data-th=ruby] #tbi-ruby{display:block}[data-th=emerald] #tbl,[data-th=royal] #tbl,[data-th=ruby] #tbl{display:none}
+.tbi{left:0;top:0;width:390px;height:780px;pointer-events:none;display:none}[data-th=emerald] #tbi-emerald,[data-th=royal] #tbi-royal,[data-th=ruby] #tbi-ruby,[data-th=samarkand] #tbi-samarkand{display:block}[data-th=emerald] #tbl,[data-th=royal] #tbl,[data-th=ruby] #tbl,[data-th=samarkand] #tbl{display:none}
 #top{left:24px;right:24px;top:22px;display:flex;align-items:center;justify-content:space-between;z-index:3}
 #top .tt{font:700 24px var(--serif);letter-spacing:.01em}
 .pn{width:112px;height:60px;border-radius:14px;padding:6px 8px;display:flex;align-items:center;gap:7px;background:linear-gradient(160deg,rgba(6,14,28,.72),rgba(6,14,28,.5));box-shadow:inset 0 0 0 1px rgba(201,161,74,.45),0 6px 14px rgba(0,0,0,.35);transition:box-shadow .3s}
@@ -327,6 +327,32 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 .sw button.on{box-shadow:inset 0 0 0 1.5px #ecd08a,0 0 14px rgba(236,208,138,.5);background-color:rgba(236,208,138,.1);border:0}
 .sheet .big{margin:10px 0 0;font-size:38px}
 .fin{position:relative;width:150px;height:144px;margin:4px auto 6px;background:url(ui2/wreath.webp) center/contain no-repeat}.fin i{position:absolute;left:50%;top:50%;width:84px;height:84px;transform:translate(-50%,-52%);background:url(ui2/crown_g.webp) center/contain no-repeat}.fin.lose i{background-image:url(ui2/crown_s.webp)}
+
+/* ===== v7: самоцветы в меню, таблички игроков ===== */
+.mb .ic{width:44px;height:44px;margin:-6px -2px -6px -4px}
+.mb .ic svg{display:none}
+.mb .ic{background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+#bFriends .ic{background-image:url(ui2/g_friends.webp)}#bBots .ic{background-image:url(ui2/g_trio.webp)}#bTour .ic{background-image:url(ui2/g_cup.webp)}#bShop .ic{background-image:url(ui2/g_shop.webp)}
+#bRules .ic svg,#bQuick .ic svg{display:block}.mb.hero .ic,#bRules .ic{width:36px;height:36px;margin:0 4px 0 0}
+.pn .nm{box-sizing:border-box;min-width:64px;max-width:104px;height:20px;line-height:19px;padding:0 12px;margin-top:0;color:#3a2506;text-shadow:0 1px 0 rgba(255,255,255,.4);font-weight:800;font-size:11.5px;background:url(ui2/tag.webp) center/100% 100% no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn .bdg{width:46px;height:31px;margin-top:-3px;background:url(ui2/cnt.webp) center/100% 100% no-repeat;padding-left:18px;box-sizing:border-box;font-size:12px}
+.pn .bdg img{display:none}
+
+/* ===== v8: плашки меню из Gemini ===== */
+.mb,.mb.hero,.mb.wine,.mb.ruby{background:none;box-shadow:none;border-radius:0;border:13px solid transparent;border-image:url(ui2/p_wood.webp) 70 fill/13px stretch;padding:0 4px;min-height:54px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.mb.hero{border-image:url(ui2/p_gold.webp) 70 fill/13px stretch;min-height:64px}
+.mb.wine{border-image:url(ui2/p_burg.webp) 70 fill/13px stretch}
+.mb .sn{background:linear-gradient(#c8283f,#7d1424);box-shadow:inset 0 0 0 1px #e6b85c,0 1px 3px rgba(0,0,0,.5);color:#ffe9b0;border-radius:12px;padding:4px 10px}
+.duo .mb{min-height:60px;padding:0 2px}
+
+/* ===== v9: главный экран по макету ===== */
+#scene{background:#0a1620 url(ui2/home_bg.webp) center top/cover no-repeat}
+#scene svg.bg{display:none}
+.brand{margin:0 0 8px}.brand .logo{display:block;width:228px;max-width:70%;margin:-14px auto 0;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.mb .ic svg{display:none!important}
+.mb .ic{width:48px;height:44px;margin:-4px 0 -4px -2px;background:center/contain no-repeat;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+#bQuick .ic{background-image:url(ui2/i_spade.webp)}#bFriends .ic{background-image:url(ui2/i_ppl.webp)}#bBots .ic{background-image:url(ui2/i_swords.webp)}#bTour .ic{background-image:url(ui2/i_cup.webp)}#bRules .ic{background-image:url(ui2/i_book.webp)}#bShop .ic{background-image:url(ui2/i_cart.webp)}
+.mb.hero .ic{width:48px;height:44px;margin:-4px 0 -4px -2px}
 </style></head><body data-th="emerald">
 <div id="defs"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -353,10 +379,7 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
    <button class="pcard" id="meBtn"><span class="pw" id="meAv"></span><span style="min-width:0"><div class="t" id="meN"></div><div class="r" id="meR"></div><div class="tr" id="meT"></div></span></button>
    <div class="rt"><div class="coins"><svg viewBox="0 0 32 32"><use href="#coin"/></svg><span id="coinN">0</span></div><button class="coins gm" id="gemB"><svg viewBox="0 0 24 24"><use href="#gem"/></svg><span>0</span><i class="pl">+</i></button></div>
   </div>
-  <div class="brand">
-   <svg class="crown" viewBox="0 0 84 54"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset=".55" stop-color="#e0b957"/><stop offset="1" stop-color="#8f6c24"/></linearGradient></defs><path d="M8 46L3 16l20 14L42 4l19 26 20-14-5 30z" fill="url(#cg)" stroke="#6e4f12" stroke-width="1.2" stroke-linejoin="round"/><rect x="8" y="46" width="68" height="6" rx="2" fill="url(#cg)" stroke="#6e4f12" stroke-width="1"/><circle cx="42" cy="4" r="3.4" fill="#b23242" stroke="#6e4f12" stroke-width=".8"/><circle cx="3" cy="16" r="2.6" fill="#fff2c4" stroke="#6e4f12" stroke-width=".7"/><circle cx="81" cy="16" r="2.6" fill="#fff2c4" stroke="#6e4f12" stroke-width=".7"/><circle cx="42" cy="38" r="3" fill="#b23242"/></svg>
-   <h1 class="gold">Бур-козёл</h1><span class="ribbon">ОНЛАЙН</span>
-  </div>
+  <div class="brand"><img class="logo" src="ui2/logo.webp" alt="Бур-козёл онлайн" draggable="false"></div>
   <div class="menu">
    <button class="mb hero" id="bQuick"><span class="ic"><svg viewBox="0 0 24 24"><use href="#s0"/></svg></span><span><b>Быстрая игра</b><small>Один на один с ботом, сразу за стол</small></span></button>
    <button class="mb" id="bFriends"><span class="ic"><svg viewBox="0 0 24 24"><use href="#ppl"/></svg></span><span><b>Игра с друзьями</b><small>Создайте комнату и отправьте ссылку</small></span></button>
@@ -423,7 +446,7 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
  </g>
  <g transform="translate(195 600)" fill="none" stroke="#ecd08a" stroke-opacity=".28" stroke-width="1"><use href="#scr" transform="scale(.9)"/><use href="#scr" transform="scale(-.9 .9)"/></g>
 </svg>
- <img class="tbi" id="tbi-emerald" src="table_emerald.webp" alt="" draggable="false"><img class="tbi" id="tbi-royal" src="table_royal.webp" alt="" draggable="false"><img class="tbi" id="tbi-ruby" src="table_ruby.webp" alt="" draggable="false">
+ <img class="tbi" id="tbi-emerald" src="table_emerald.webp" alt="" draggable="false"><img class="tbi" id="tbi-royal" src="table_royal.webp" alt="" draggable="false"><img class="tbi" id="tbi-samarkand" src="table_samarkand.webp" alt="" draggable="false"><img class="tbi" id="tbi-ruby" src="table_ruby.webp" alt="" draggable="false">
  <div id="top"><button class="ico" id="gMenu" aria-label="Меню">☰</button><div class="tt gold">Бур-козёл</div><button class="ico" id="gSet" aria-label="Настройки">⚙</button></div>
  <div id="net" hidden>нет связи…</div>
  <div id="tr"></div><div id="inf"></div><div id="live" hidden><i></i>Live</div>

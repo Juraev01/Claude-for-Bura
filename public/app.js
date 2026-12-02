@@ -68,7 +68,6 @@ function sceneUI() {
   const fl = [[-22, 130, -24, 3, 0, 8], [338, 60, 22, 1, 4, 8], [330, 520, 16, 2, 8, 6], [-14, 600, -12, 0, 8, 6], [-16, 400, -28, 1, 4, 8], [350, 290, 24, 3, 6, 8]];
   const ids = [[0, 8], [1, 6], [2, 7], [3, 4], [1, 8], [0, 5]];
   fl.forEach((f, i) => { const d = document.createElement('div'); d.className = 'fl'; d.style.cssText = `left:${f[0]}px;top:${f[1]}px;width:56px;height:79px;transform:rotate(${f[2]}deg)`; d.innerHTML = Art.card(ids[i][0], ids[i][1]); sc.appendChild(d); });
-  [[40, 690, 34], [64, 722, 30], [300, 700, 36], [338, 670, 30], [270, 738, 30]].forEach(c => { const d = document.createElement('div'); d.className = 'fl'; d.style.cssText = `left:${c[0]}px;top:${c[1]}px;width:${c[2]}px;height:${c[2]}px`; d.innerHTML = '<svg viewBox="0 0 32 32" width="100%" height="100%"><use href="#coin"/></svg>'; sc.appendChild(d); });
 }
 function homeUI() {
   sceneUI();
