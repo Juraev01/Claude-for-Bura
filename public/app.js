@@ -304,7 +304,7 @@ function render(v, sweep) {
   const n = v.n, ps = POS[n];
   // панели
   const put = (id, pos, x, y) => { const el = $(id); const s = (pos == null) ? -1 : [...Array(n).keys()].find(q => posOf(q) === pos); el.style.cssText = `left:${x}px;top:${y}px`; el.innerHTML = s >= 0 ? panel(s, pos, v) : ''; };
-  put('#pTop', ps.includes('top') ? 'top' : null, 143, 72); put('#pL', ps.includes('left') ? 'left' : null, 24, 140); put('#pR', ps.includes('right') ? 'right' : null, 262, 140); put('#pMe', 'bottom', 143, 456);
+  put('#pTop', ps.includes('top') ? 'top' : null, 143, 72); put('#pL', ps.includes('left') ? 'left' : null, 24, 140); put('#pR', ps.includes('right') ? 'right' : null, 262, 140); put('#pMe', 'bottom', 143, 466);
   // козырь и колода
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   $('#tr').innerHTML = (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`;
