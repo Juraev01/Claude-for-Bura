@@ -3,12 +3,12 @@ const { chromium } = require('playwright'), { spawn } = require('child_process')
 const TOKEN = '123:TOPTOKEN', DIR = '/tmp/top_data'; fs.rmSync(DIR, { recursive: true, force: true });
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
+const seedDb = rows => { fs.mkdirSync(DIR, { recursive: true }); const db = {}; for (const [id, n, cr, xp] of rows) db[id] = { profile: { name: n, ava: 'g:' + id, coins: 1000, xp, st: {}, tg: 1, v: 2, cr }, rev: 1, created: 1, seen: 1, friends: [], recent: [] }; fs.writeFileSync(DIR + '/accounts.json', JSON.stringify(db)); };
+seedDb([[1, 'Аня', 9, 100], [2, 'Боря', 4, 200], [3, 'Вика', 0, 400], [4, 'Гена', 30, 500], [5, 'Дима', 4, 900]]);
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3120', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const BASE = 'http://localhost:3120', J = (u, b) => fetch(BASE + u, { method: 'POST', body: JSON.stringify(b) }).then(r => r.ok ? r.json() : r.status);
 (async () => {
   await new Promise(r => setTimeout(r, 1300)); const bad = [];
-  const W = [[1, 'Аня', 9], [2, 'Боря', 4], [3, 'Вика', 0], [4, 'Гена', 30], [5, 'Дима', 4]];
-  for (const [id, n, w] of W) await J('/api/profile', { initData: mk(id, n), profile: { name: n, ava: 'g:' + id, coins: 1000, xp: 100 * id, st: { duel: { g: w + 2, w } } }, rev: 0 });
   const t = await J('/api/top', { initData: mk(2, 'Боря') });
   const names = t.list.map(x => x.name); console.log(names.join(','), 'me', t.me && t.me.rank);
   if (names.join() !== 'Гена,Аня,Дима,Боря') bad.push('order ' + names);   // Вика без побед не в списке; Дима выше Бори при равных коронах (больше xp)

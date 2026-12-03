@@ -39,7 +39,8 @@ const TGPIC = (() => { try { const u = TG && TG.initDataUnsafe && TG.initDataUns
 const myAva = () => P.tgp !== false && TGPIC ? TGPIC : P.ava;
 tg(w => { const u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name && (!P.name || P.name === 'Игрок')) { P.name = cleanName(u.first_name); ls.set('bk_pf', P); } });
 if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P.xp = 0;
-const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
+if (P.v !== 2) { P.xp = 0; P.cr = 0; P.v = 2; ls.set('bk_pf', P); } // уровни и короны пересчитаны: старт с нуля
+const xpFor = L => Math.ceil(150 * Math.pow(L - 1, 1.5)), lvl = () => 1 + Math.floor(Math.pow(Math.max(0, P.xp) / 150, 2 / 3) + 1e-9), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 const CLK = { 0: 'Без часов', 120: 'Быстрая · 2 мин', 300: 'Долгая · 5 мин' };
@@ -55,7 +56,7 @@ const Acct = {
     if (!this.on()) return null;
     try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code, ...extra }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   },
-  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st, dq: P.dq, tg: P.tgp === false ? 0 : 1 }; },
+  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st, v: P.v, dq: P.dq, tg: P.tgp === false ? 0 : 1 }; },
   key(b) { return JSON.stringify({ ...b, coins: 0 }); },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
   async sync(keep) {
@@ -64,7 +65,7 @@ const Acct = {
     try {
       const earn = P.pend || 0, r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0), earn }) });
       if (!r.ok) return; const j = await r.json(); ls.set('bk_rev', j.rev);
-      P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
+      P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; P.cr = j.profile.cr || 0; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
       if (this.key(this.body()) !== sentKey) { this.later(); return; }
       const q = j.profile; if (!q || this.key(q) === sentKey) return;
       P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; if (q.dq) P.dq = q.dq; if (q.tg !== undefined) P.tgp = q.tg !== 0; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
@@ -176,8 +177,8 @@ function dqGame(won) {
 async function topM() {
   if (!Acct.on()) { openM('<div class="sheet"><h2 class="gold">Топ игроков</h2><p class="hint" style="text-align:center">Рейтинг работает в Telegram: игроков знаем по их аккаунтам.</p><button class="btn o" id="tpX" style="width:100%;margin-top:12px">Закрыть</button></div>', 'top'); $('#tpX').onclick = closeM; return; }
   const row = u => `<div class="tr${u.me ? ' me' : ''}"><i class="rk r${u.rank <= 3 ? u.rank : 0}">${u.rank}</i><div class="fa">${avH(u.ava)}</div><div class="fn"><b>${esc(cleanName(u.name))}${u.me ? ' (вы)' : ''}</b><small>уровень ${u.lv}</small></div><span class="cw"><img src="ui2/crown_g.webp" alt="">${u.crowns}</span></div>`;
-  const shell = inner => `<div class="sheet tps"><h2 class="gold">Топ игроков</h2><div class="trl">${inner}</div><p class="hint" style="text-align:center;margin:8px 0 0">Корона даётся за каждую победу: 25 за партию</p><button class="btn o" id="tpX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
-  openM(shell('<p class="hint" style="text-align:center;margin:18px 0">Загрузка…</p>'), 'top'); $('#tpX').onclick = closeM; const stamp = $('#md').dataset.s = String(Math.random());
+  const shell = inner => `<div class="sheet tps"><h2 class="gold">Топ игроков</h2><div class="trl">${inner}</div><button class="btn o" id="tpH" style="width:100%;margin-top:8px">Как зарабатывать короны</button><button class="btn o" id="tpX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
+  openM(shell('<p class="hint" style="text-align:center;margin:18px 0">Загрузка…</p>'), 'top'); $('#tpX').onclick = closeM; $('#tpH').onclick = () => growM(topM); const stamp = $('#md').dataset.s = String(Math.random());
   let d = null; try { const r = await fetch('/api/top', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData }) }); d = r.ok ? await r.json() : null; } catch (e) { }
   if ($('#md').dataset.s !== stamp || $('#md').dataset.k !== 'top') return;
   const inner = !d ? '<p class="hint" style="text-align:center;margin:18px 0">Не удалось загрузить рейтинг. Проверьте связь.</p>' : !d.list.length ? '<p class="hint" style="text-align:center;margin:18px 0">Пока никого. Выиграйте партию, и вы попадёте в рейтинг.</p>' : d.list.map(row).join('') + (d.me && d.me.rank > d.list.length ? '<div class="trg">…</div>' + row(d.me) : '');
@@ -187,7 +188,7 @@ function homeUI() {
   sceneUI();
   $('#meAv').innerHTML = avH(myAva()) + `<span class="lv">${lvl()}</span>`;
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
-  $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${wins() * 25}`;
+  $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${P.cr || 0}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU'); dqTile();
   $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
@@ -258,7 +259,7 @@ function newGame() {
   const cf = S.cfg || { thr: ST.thr, redeal: ST.redeal, clock: 0 };
   S.G = new Engine.Game({ mode: S.mode, thr: cf.thr, redeal: cf.redeal }); S.G.level = ST.lv;
   S.clk = S.seats.map(() => (cf.clock || 0) * 1000); S.clkRun = null; clearTimeout(S.ct);
-  S.gid = ++gidC + Date.now() % 100000; S.counted = false; S.ready = new Set(); S.sel = new Set(); S.seen = new Set(); S.prevHand = new Set(); S.prevV = null;
+  S.gid = ++gidC + Date.now() % 100000; S.counted = false; S.crd = null; sendGs(); S.ready = new Set(); S.sel = new Set(); S.seen = new Set(); S.prevHand = new Set(); S.prevV = null;
   S.G.startRound(); pushAll(); drive();
 }
 function pushAll() {
@@ -344,6 +345,7 @@ function hostMsg(j) {
   if (j.t === 'escrow') return escrowReply(j);
   if (j.t === 'bal') return bal(j);
   if (j.t === 'settled') return settled(j);
+  if (j.t === 'cr') return crMsg(j);
   if (j.t === 'err') { toast(j.e === 'file' ? 'Онлайн работает только с сервера' : 'Сервер занят'); if (!S.code) { endSession(); scr('home'); } return; }
   if (j.t === 'created') {
     S.code = j.code; ss.set('bk_room', { role: 'h', code: j.code, token: j.token });
@@ -402,11 +404,18 @@ function sendGo(only) {
   S.seats.forEach((o, i) => { if (o.kind === 'peer' && (!only || o.id === only)) Net.send({ t: 'to', id: o.id, m: { t: 'go', cfg: S.cfg, mode: S.mode, seats: seatsPub(), you: i, g: S.gid } }); });
 }
 // ---- ставки ----
-function sendFin() {
-  if (!S || S.role !== 'host' || !S.V || S.V.phase !== 'over' || !S.cfg || !S.cfg.stake || !S.V.over) return;
-  const w = S.V.over.winners.map(i => S.seats[i]).filter(o => o && (o.kind === 'me' || o.kind === 'peer')).map(o => o.kind === 'me' ? 'h' : o.id);
-  Net.send({ t: 'fin', winners: w });
+function sendGs() {
+  if (S.role !== 'host' || !S.code || !Acct.on()) return;
+  const pl = S.seats.filter(o => o && (o.kind === 'me' || o.kind === 'peer')).map(o => o.kind === 'me' ? 'h' : o.id);
+  Net.send({ t: 'gs', gid: String(S.gid), mode: S.mode, players: pl });
 }
+function sendFin() {
+  if (!S || S.role !== 'host' || !S.code || !S.V || S.V.phase !== 'over' || !S.V.over) return;
+  const w = S.V.over.winners.map(i => S.seats[i]).filter(o => o && (o.kind === 'me' || o.kind === 'peer')).map(o => o.kind === 'me' ? 'h' : o.id);
+  Net.send({ t: 'fin', winners: w, gid: String(S.gid) });
+}
+function crMsg(j) { P.cr = j.cr; S.crd = j.d; ls.set('bk_pf', P); const el = $('#crd'); if (el) el.textContent = crText(); }
+const crText = () => S && S.crd != null ? ' · короны: ' + (S.crd > 0 ? '+' : '') + S.crd : '';
 function withEscrow(cb) {
   if (!S.cfg || !S.cfg.stake || !Acct.on()) return cb();
   S.escCb = cb; Net.send({ t: 'escrow' });
@@ -452,6 +461,7 @@ function guestMsg(j) {
   if (!S || S.role !== 'guest') return;
   if (j.t === 'bal') return bal(j);
   if (j.t === 'settled') return settled(j);
+  if (j.t === 'cr') return crMsg(j);
   if (j.t === 'err') {
     const t = { noroom: 'Комната не найдена или уже закрыта', locked: 'Игра уже началась', full: 'В комнате нет мест', coins: 'Не хватает монет для ставки ' + (j.stake || ''), auth: 'Стол со ставкой доступен только в Telegram', file: 'Онлайн работает только с сервера' }[j.e] || 'Не удалось войти';
     endSession(); scr('join'); $('#jc').textContent = location.hash.slice(3); $('#jm').textContent = t; return;
@@ -465,7 +475,7 @@ function guestMsg(j) {
   if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.cd = m.cd == null ? null : m.cd; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
   else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'ck') { if (m.ck) S.ck = { c: m.ck.c, r: m.ck.r, rt: performance.now() }; }
-  else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
+  else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; S.crd = null; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
 }
 
 // ---------- лобби ----------
@@ -521,7 +531,7 @@ function gotView(v) {
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
   render(v, sweep);
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; S.reward = stk ? [0, won ? 60 : 20] : won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (stk && S.role === 'host') sendFin(); dqGame(won); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 30 : ST.lv === 'normal' ? 20 : 15, xpG = liveG ? (won ? 40 : 10) : (won ? bx : 5); S.reward = stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -638,7 +648,7 @@ function finale(v) {
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
   const lo = v.over ? esc(v.over.losers.map(nm).join(' + ')) : '', why = v.over && v.over.why ? `<p style="color:#f0a0a0;margin:0 0 6px">${{ time: 'Время хода истекло: ', left: 'Покинул стол: ', surrender: 'Сдался: ' }[v.over.why] || ''}${lo}</p>` : '';
   openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div>${why}<p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
-    `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0} монет`} · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
+    `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0} монет`} · +${S.reward ? S.reward[1] : 0} опыта<span id="crd">${crText()}</span></p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { if (S.escBusy) return; S.escBusy = true; const s0 = S; withEscrow(() => { S.escBusy = false; S.rm = null; S.settle = null; closeM(); newGame(); sendGo(); pushAll(); }); setTimeout(() => { if (S === s0) S.escBusy = false; }, 4000); }; }
   const rq = $('#rmq'); if (rq) rq.onclick = () => { Net.send({ t: 'm', m: { t: 'rematch' } }); rq.disabled = true; rq.textContent = 'Реванш предложен'; };
   $('#tomenu').onclick = leave;
@@ -652,11 +662,26 @@ function leave() {
 // ---------- модальные окна ----------
 function openM(h, k) { const m = $('#md'); m.innerHTML = `<div class="modal">${h}</div>`; m.dataset.k = k || ''; m.dataset.r = ''; }
 function closeM() { const m = $('#md'); m.innerHTML = ''; m.dataset.k = ''; m.dataset.r = ''; }
+function growM(back) {
+  const L = [2, 5, 10, 15, 20].map(n => `<tr><td>Уровень ${n}</td><td>${xpFor(n).toLocaleString('ru-RU')}</td></tr>`).join('');
+  openM(`<div class="sheet gr"><h2 class="gold">Как расти</h2>
+  <h4>Короны</h4><p>Короны показывают место в рейтинге. Они считаются только в играх, где за столом есть другие живые игроки. С ботами короны не меняются.</p>
+  <table class="tbl"><tr><th>Режим</th><th>Победа</th><th>Поражение</th></tr><tr><td>Дуэль 1×1</td><td>+1</td><td>−1</td></tr><tr><td>Втроём</td><td>+3</td><td>−1 каждому</td></tr><tr><td>Парами 2×2</td><td>+2 каждому</td><td>−2 каждому</td></tr></table>
+  <p>Короны не уходят ниже нуля. Выход из партии, сдача и вылет по времени считаются поражением.</p>
+  <h4>Опыт и уровень</h4>
+  <table class="tbl"><tr><th>Игра</th><th>Победа</th><th>Поражение</th></tr><tr><td>С живыми игроками</td><td>+40</td><td>+10</td></tr><tr><td>С ботами</td><td>+15…30</td><td>+5</td></tr></table><p>Опыт за победу над ботом зависит от их сложности: лёгкий +15, обычный +20, мастер +30.</p>
+  <p>Чем выше уровень, тем больше опыта нужно до следующего:</p>
+  <table class="tbl"><tr><th>Уровень</th><th>Всего опыта</th></tr>${L}</table>
+  <p>Звания: Новичок (1–2), Игрок (3–5), Мастер (6–9), Гроссмейстер (10 и выше).</p>
+  <button class="btn g" id="grX" style="width:100%;margin-top:12px">Понятно</button></div>`, 'grow');
+  $('#grX').onclick = () => back ? back() : closeM();
+}
 function profileM() {
   const st = Object.entries(MODES).map(([k, d]) => { const x = P.st[k] || { g: 0, w: 0 }; return `<tr><td>${d.name}</td><td>${x.g}</td><td>${x.w}</td><td>${x.g ? Math.round(100 * x.w / x.g) + '%' : '—'}</td></tr>`; }).join('');
-  openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${avH(a)}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on">${avH(P.ava)}</button>` : ''}</div><label class="btn o" style="width:100%">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
+  openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${avH(a)}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on">${avH(P.ava)}</button>` : ''}</div><label class="btn o" style="width:100%">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Уровень и короны</label><div class="lvbox"><div class="lvh"><b>Уровень ${lvl()}</b><span><img src="ui2/crown_g.webp" alt="">${P.cr || 0}</span></div><div class="bar"><i style="width:${Math.min(100, 100 * (P.xp - xpFor(lvl())) / (xpFor(lvl() + 1) - xpFor(lvl())))}%"></i></div><small>Опыт ${P.xp} из ${xpFor(lvl() + 1)} до уровня ${lvl() + 1}</small></div><button class="btn o" id="how" style="width:100%;margin-top:8px">Как расти: короны и опыт</button><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
   $('#avs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; P.ava = b.dataset.a; savP(); $('#avs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const ma = $('#meAv'); if (ma) ma.innerHTML = avH(myAva()) + `<span class="lv">${lvl()}</span>`; };
   $('#pf').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); P.ava = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(u); const pn0 = $('#pn') ? $('#pn').value : ''; savP(); profileM(); $('#pn').value = pn0; homeUI(); }; im.onerror = () => toast('Не удалось открыть фото'); im.src = u; };
+  $('#how').onclick = () => growM(profileM);
   $('#ok').onclick = () => { P.name = cleanName($('#pn').value); savP(); closeM(); homeUI(); };
 }
 function settingsM() {

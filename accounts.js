@@ -20,12 +20,14 @@ function verifyInitData(initData, token, maxAgeSec) {
 }
 
 const PHOTO = /^https:\/\/(t\.me\/i\/userpic\/\d+\/[\w-]+\.(jpg|jpeg|png|svg|webp)|cdn\d*\.(cdn-telegram\.org|telesco\.pe)\/[\w\/.-]+)(\?[\w=&%.-]*)?$/;
+// уровень растёт всё медленнее: уровень 2 = 150 опыта, 5 = 1200, 10 = 4050, 20 = 12400
+const lvOf = xp => 1 + Math.floor(Math.pow(Math.max(0, xp) / 150, 2 / 3) + 1e-9);
 const num = (x, d) => (typeof x === 'number' && isFinite(x) && x >= 0 ? Math.min(Math.floor(x), 1e9) : d);
 function cleanProfile(p) {
   p = p || {}; const st = {};
   for (const m of ['duel', 'ffa', 'trio', 'teams']) { const s = p.st && p.st[m]; if (s) st[m] = { g: num(s.g, 0), w: Math.min(num(s.w, 0), num(s.g, 0)) }; }
   const ava = typeof p.ava === 'string' && p.ava.length <= 20000 ? p.ava : 'g:0';
-  const out = { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st, tg: p.tg === 0 ? 0 : 1 };
+  const out = { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st, tg: p.tg === 0 ? 0 : 1, v: num(p.v, 1) };
   const q = p.dq; if (q && typeof q.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(q.d)) {
     const a3 = (x, f) => [0, 1, 2].map(i => f(Array.isArray(x) ? x[i] : 0));
     out.dq = { d: q.d, p: a3(q.p, v => Math.min(99, num(v, 0))), c: a3(q.c, v => (v ? 1 : 0)), s: Math.min(999, num(q.s, 0)), l: /^\d{4}-\d\d-\d\d$/.test(q.l || '') ? q.l : '' };
@@ -34,7 +36,7 @@ function cleanProfile(p) {
 }
 // Слияние при расхождении: прогресс никогда не теряется (берём максимум), имя и аватар — с сервера.
 function merge(srv, cli) {
-  const out = { tg: cli.tg, name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
+  const out = { tg: cli.tg, v: 2, cr: srv.cr || 0, name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
   const dq = [srv.dq, cli.dq].filter(Boolean).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b.c.reduce((x, y) => x + y, 0) + b.s) - (a.c.reduce((x, y) => x + y, 0) + a.s)))[0]; if (dq) out.dq = dq;
   for (const m of new Set([...Object.keys(srv.st), ...Object.keys(cli.st)])) {
     const a = srv.st[m] || { g: 0, w: 0 }, b = cli.st[m] || { g: 0, w: 0 };
@@ -50,7 +52,7 @@ module.exports = function (dir) {
     timer = null; try { const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(db)); fs.renameSync(t, file); } catch (e) { }
   }
   const save = () => { if (!timer) { timer = setTimeout(flush, 1500); timer.unref && timer.unref(); } };
-  const info = id => { const a = db[id]; if (!a) return null; const av = a.profile.ava; return { id, name: a.profile.name, ava: a.pic && PHOTO.test(a.pic) ? a.pic : /^g:\d{1,2}$/.test(av) ? av : 'g:0', lv: 1 + Math.floor(a.profile.xp / 100), seen: a.seen }; };
+  const info = id => { const a = db[id]; if (!a) return null; const av = a.profile.ava; return { id, name: a.profile.name, ava: a.pic && PHOTO.test(a.pic) ? a.pic : /^g:\d{1,2}$/.test(av) ? av : 'g:0', lv: lvOf(a.profile.xp), seen: a.seen }; };
   const ensure = id => { const a = db[id]; if (a) { a.friends = a.friends || []; a.recent = a.recent || []; } return a; };
   return {
     flush, count: () => Object.keys(db).length,
@@ -65,7 +67,7 @@ module.exports = function (dir) {
     },
     // рейтинг по коронам: 25 за каждую победу; в списке только имя, аватар-пресет, уровень и короны (без идентификаторов)
     top(uid, n) {
-      const crowns = a => 25 * Object.values(a.profile.st || {}).reduce((t, x) => t + (x.w || 0), 0);
+      const crowns = a => a.profile.cr || 0;
       const all = Object.entries(db).map(([id, a]) => ({ id, a, c: crowns(a) })).filter(x => x.c > 0 || x.id === String(uid)).sort((x, y) => y.c - x.c || y.a.profile.xp - x.a.profile.xp || String(x.id).localeCompare(String(y.id)));
       const row = (x, i) => { const i2 = info(x.id); return { rank: i + 1, name: i2.name, ava: i2.ava, lv: i2.lv, crowns: x.c, me: x.id === String(uid) }; };
       const at = all.findIndex(x => x.id === String(uid));
@@ -96,16 +98,19 @@ module.exports = function (dir) {
     info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
     coins: id => (db[id] ? db[id].profile.coins : null),
+    addCrowns(id, d) { const a = db[id]; if (!a) return null; a.profile.cr = Math.max(0, Math.min(1e9, (a.profile.cr || 0) + Math.floor(d))); save(); return a.profile.cr; },
     addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = Math.min(cli.coins, 20000); a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = Math.min(cli.coins, 20000); if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if ((a.profile.v || 1) < 2) { a.profile.xp = 0; a.profile.cr = 0; a.profile.v = 2; } // рейтинг и уровни пересчитаны: старт с нуля
+      if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0;
       a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
       // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
       const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
-      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins }; a.rev++; }
-      else if (profile) { a.profile = { ...merge(a.profile, cli), coins }; a.rev++; }
+      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins, cr, v: 2 }; a.rev++; }
+      else if (profile) { a.profile = { ...merge(a.profile, cli), coins, cr, v: 2 }; a.rev++; }
       save(); return { profile: a.profile, rev: a.rev };
     }
   };

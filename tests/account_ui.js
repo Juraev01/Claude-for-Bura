@@ -16,7 +16,7 @@ const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3113', 
     if (seed) await p.addInitScript(s => localStorage.setItem('bk_pf', JSON.stringify(s)), seed);
     await p.goto('http://localhost:3113/?fast'); return p;
   };
-  const a = await open({ name: 'Мастер', ava: 'g:3', coins: 2500, xp: 340, st: { duel: { g: 10, w: 7 } } });
+  const a = await open({ name: 'Мастер', ava: 'g:3', coins: 2500, xp: 340, v: 2, st: { duel: { g: 10, w: 7 } } });
   await a.waitForTimeout(1500);
   const c2 = await open(null); await c2.waitForTimeout(1800);
   const got = await c2.evaluate(() => JSON.parse(localStorage.getItem('bk_pf')));

@@ -11,13 +11,13 @@ const post = async (u, b) => { const r = await fetch('http://localhost:3114' + u
 (async () => {
   await new Promise(r => setTimeout(r, 1500));
   const A = mk(1001, 'Алишер'), B = mk(1002, 'Бекзод'), C = mk(1003, 'Чужой');
-  for (const [i, n, d] of [[1001, 'Алишер', A], [1002, 'Бекзод', B], [1003, 'Чужой', C]]) await post('/api/profile', { initData: d, profile: { name: n, ava: 'g:1', coins: 1000, xp: 250, st: {} }, rev: 0 });
+  for (const [i, n, d] of [[1001, 'Алишер', A], [1002, 'Бекзод', B], [1003, 'Чужой', C]]) await post('/api/profile', { initData: d, profile: { name: n, ava: 'g:1', coins: 1000, xp: 250, st: {}, v: 2 }, rev: 0 });
   // A создаёт комнату, B заходит
   const wa = new WS('ws://localhost:3114'); let code; await new Promise(r => wa.on('open', r));
   wa.send(JSON.stringify({ t: 'create', initData: A })); await new Promise(r => wa.on('message', m => { const j = JSON.parse(m); if (j.t === 'created') { code = j.code; r(); } }));
   const wb = new WS('ws://localhost:3114'); await new Promise(r => wb.on('open', r)); wb.send(JSON.stringify({ t: 'join', code, initData: B })); await new Promise(r => setTimeout(r, 500));
   let [, s] = await post('/api/social', { initData: A, op: 'list' });
-  ok(s.recent.length === 1 && s.recent[0].name === 'Бекзод' && s.recent[0].lv === 3, 'A sees B in recent');
+  ok(s.recent.length === 1 && s.recent[0].name === 'Бекзод' && s.recent[0].lv === 2, 'A sees B in recent');
   [, s] = await post('/api/social', { initData: B, op: 'list' }); ok(s.recent[0]?.name === 'Алишер', 'B sees A in recent');
   [, s] = await post('/api/social', { initData: A, op: 'add', id: '1003' }); ok(s.ok === false && s.friends.length === 0, 'cannot add stranger');
   [, s] = await post('/api/social', { initData: A, op: 'add', id: '1002' }); ok(s.ok && s.friends.length === 1 && s.recent.length === 0, 'add friend moves from recent');

@@ -156,6 +156,19 @@ function escrow(r) {
   for (const m of mem) { const c = Acc.addCoins(m.uid, -stake); notify(r, m, { t: 'bal', coins: c }); }
   r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; return { ok: true, pot: r.pot };
 }
+// ---- короны: только в играх, где за столом не меньше двух живых игроков ----
+const CR_WIN = { duel: 1, ffa: 3, teams: 2 }, CR_LOSE = { duel: 1, ffa: 1, teams: 2 };
+function crownNotify(r, m, d) { const b0 = Acc.addCrowns(m.uid, 0), cr = Acc.addCrowns(m.uid, d); d = cr - b0; const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, { t: 'cr', cr, d }); }
+function gameStart(r, j) {
+  r.game = null; if (!CR_WIN[j.mode] || !Array.isArray(j.players)) return;
+  const pl = [...new Set(j.players.filter(x => typeof x === 'string'))].slice(0, 4).map(pid => ({ pid, uid: pid === 'h' ? r.huid : (r.guests.get(pid) || {}).uid })).filter(m => m.uid && Acc.exists(m.uid));
+  if (pl.length >= 2 && typeof j.gid === 'string') r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false };
+}
+function gameFin(r, j) {
+  const g = r.game; if (!g || g.done || g.gid !== j.gid || !Array.isArray(j.winners)) return; g.done = true;
+  const W = new Set(j.winners.filter(x => typeof x === 'string'));
+  for (const m of g.pl) crownNotify(r, m, W.has(m.pid) ? CR_WIN[g.mode] : -CR_LOSE[g.mode]);
+}
 function settle(r, winners) {
   if (!r.pot || r.settled) return; r.settled = true;
   const live = r.stakers.filter(m => !m.gone), win = live.filter(m => winners.includes(m.pid));
@@ -168,6 +181,7 @@ function settle(r, winners) {
 function closeRoom(c, why) {
   const r = rooms.get(c); if (!r) return;
   clearTimeout(r.ht);
+  if (r.game && !r.game.done && (why === 'host' || why === 'host-left')) { r.game.done = true; const hm = r.game.pl.find(m => m.pid === 'h'); if (hm) crownNotify(r, hm, -CR_LOSE[r.game.mode]); } // хозяин ушёл посреди игры: проигрыш
   if (r.pot > 0 && !r.settled && (why === 'host' || why === 'host-left')) settle(r, r.stakers.filter(m => m.pid !== 'h' && !m.gone).map(m => m.pid)); // хозяин ушёл: он проигрывает
   refund(r);
   for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
@@ -239,7 +253,8 @@ wss.on('connection', (ws, req) => {
     if (j.t === 'lock') { r.locked = !!j.v; return; }
     if (j.t === 'cfg') { if (!r.locked && STAKES.includes(j.stake)) r.stake = j.stake; return; }
     if (j.t === 'escrow') { const e = escrow(r); return send(ws, { t: 'escrow', ...e, who: e.who }); }
-    if (j.t === 'fin') { if (Array.isArray(j.winners)) settle(r, j.winners.filter(x => typeof x === 'string').slice(0, 4)); return; }
+    if (j.t === 'gs') return gameStart(r, j);
+    if (j.t === 'fin') { if (Array.isArray(j.winners)) { gameFin(r, j); settle(r, j.winners.filter(x => typeof x === 'string').slice(0, 4)); } return; }
     if (j.t === 'kick') { const g = r.guests.get(j.id); if (g) { send(g.ws, { t: 'closed', why: 'kick' }); dropGuest(r, j.id); } return; }
     if (j.t === 'close') return closeRoom(rc, 'host');
   });
