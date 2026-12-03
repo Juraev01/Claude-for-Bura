@@ -90,7 +90,7 @@ function homeUI() {
   sceneUI();
   $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
-  $('#meT').innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#f6e3a2"><use href="#crw"/></svg>${wins() * 25}`;
+  $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${wins() * 25}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
   $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
