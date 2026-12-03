@@ -38,6 +38,8 @@ if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P
 const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
+const CLK = { 0: 'Без часов', 120: 'Быстрая · 2 мин', 300: 'Долгая · 5 мин' };
+const defCfg = () => ({ thr: [6, 8, 12].includes(ST.thr) ? ST.thr : 12, redeal: ST.redeal !== false, clock: [0, 120, 300].includes(ST.clk) ? ST.clk : 0 });
 if (!ST.lv) ST.lv = 'master';
 if (!P.st) P.st = {};
 const savP = () => { ls.set('bk_pf', P); Acct.later(); }, savS = () => ls.set('bk_st', ST);
@@ -181,16 +183,38 @@ function startLocal(mode) {
   S.started = true; newGame(); scr('game'); fit();
 }
 function newGame() {
-  S.G = new Engine.Game({ mode: S.mode, thr: ST.thr, redeal: ST.redeal }); S.G.level = ST.lv;
+  const cf = S.cfg || { thr: ST.thr, redeal: ST.redeal, clock: 0 };
+  S.G = new Engine.Game({ mode: S.mode, thr: cf.thr, redeal: cf.redeal }); S.G.level = ST.lv;
+  S.clk = S.seats.map(() => (cf.clock || 0) * 1000); S.clkRun = null; clearTimeout(S.ct);
   S.gid = ++gidC + Date.now() % 100000; S.counted = false; S.ready = new Set(); S.sel = new Set(); S.seen = new Set(); S.prevHand = new Set(); S.prevV = null;
   S.G.startRound(); pushAll(); drive();
 }
 function pushAll() {
   if (!S || !S.G) return;
   S.seats.forEach((o, i) => {
-    if (o.kind === 'me') gotView(S.G.view(i));
-    else if (o.kind === 'peer' && !o.off) Net.send({ t: 'to', id: o.id, m: { t: 'v', v: S.G.view(i), g: S.gid } });
+    if (o.kind === 'me') gotView(withClock(S.G.view(i)));
+    else if (o.kind === 'peer' && !o.off) Net.send({ t: 'to', id: o.id, m: { t: 'v', v: withClock(S.G.view(i)), g: S.gid } });
   });
+}
+// ---- шахматные часы: показ ----
+const fmtT = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+setInterval(() => {
+  const ck = S && S.ck; if (!ck) return; const dt = performance.now() - ck.rt;
+  $$('#gw .ck').forEach(el => { const i = +el.dataset.s, ms = Math.max(0, ck.c[i] - (ck.r === i ? dt : 0)), t = fmtT(ms); if (el._t !== t) { el.textContent = t; el._t = t; } el.classList.toggle('run', ck.r === i); el.classList.toggle('low', ms < 15000); });
+}, 250);
+// ---- шахматные часы (ведёт хозяин стола) ----
+function withClock(v) {
+  if (!S.cfg || !S.cfg.clock) return v; const now = Date.now(), r = S.clkRun;
+  v.ck = { c: S.clk.map((x, i) => Math.max(0, r && r.seat === i ? x - (now - r.t0) : x)), r: r ? r.seat : -1 }; return v;
+}
+function clockSettle() { const r = S.clkRun; if (r) { S.clk[r.seat] = Math.max(0, S.clk[r.seat] - (Date.now() - r.t0)); S.clkRun = null; } clearTimeout(S.ct); }
+function clockSync() {
+  if (!S.cfg || !S.cfg.clock || !S.G) return; const G = S.G;
+  const o = G.phase === 'play' ? S.seats[G.turn] : null, human = o && (o.kind === 'me' || (o.kind === 'peer' && !o.off));
+  if (!human) return clockSettle();
+  if (S.clkRun && S.clkRun.seat === G.turn) return;
+  clockSettle(); const seat = G.turn; S.clkRun = { seat, t0: Date.now() }; const s0 = S;
+  S.ct = setTimeout(() => { if (S !== s0 || !S.G || S.G.phase !== 'play' || S.G.turn !== seat) return; clockSettle(); S.clk[seat] = 0; S.G.forfeit(seat); pushAll(); drive(); }, Math.max(0, S.clk[seat]) + 50);
 }
 const humanSeats = () => S.seats.map((o, i) => (o.kind === 'me' || (o.kind === 'peer' && !o.off)) ? i : -1).filter(i => i >= 0);
 function drive() {
@@ -198,6 +222,7 @@ function drive() {
   clearTimeout(S.dt);
   if (!assetsOK()) { const s1 = S; S.dt = setTimeout(() => { if (S === s1) drive(); }, 150); return; }
   const G = S.G, ph = G.phase, s0 = S;
+  clockSync(); if (G.phase === 'over') { clockSettle(); }
   const go = (f, ms) => { S.dt = tmo(() => { if (S === s0) f(); }, ms * SC); };
   if (ph === 'combo') go(() => { G.reveal(); pushAll(); drive(); }, 1600);
   else if (ph === 'resolve') go(() => { G.collect(); pushAll(); drive(); }, G.trick && G.trick.special ? 2300 : 1350);
@@ -230,7 +255,7 @@ function hostAct(seat, m) {
 
 // ---- онлайн: хост ----
 function startHostNet(mode) {
-  newSession('host', mode);
+  newSession('host', mode); S.cfg = defCfg();
   S.seats = [meOcc()]; for (let i = 1; i < S.n; i++) S.seats.push({ kind: 'empty', name: 'Свободно', ava: '' });
   S.sel2 = -1; scr('lobby'); lobbyUI();
   Net.open(() => { const r = ss.get('bk_room'); return r && r.role === 'h' ? { t: 'create', code: r.code, token: r.token, initData: Acct.init() } : { t: 'create', initData: Acct.init() }; }, hostMsg);
@@ -273,9 +298,9 @@ function hostMsg(j) {
     else if (S.started) hostAct(i, j.m);
   }
 }
-function broadcastLobby() { lobbyUI(); S.seats.forEach((o, i) => { if (o.kind === 'peer') Net.send({ t: 'to', id: o.id, m: { t: 'lob', mode: S.mode, code: S.code, seats: seatsPub(), you: i } }); }); }
+function broadcastLobby() { lobbyUI(); S.seats.forEach((o, i) => { if (o.kind === 'peer') Net.send({ t: 'to', id: o.id, m: { t: 'lob', cfg: S.cfg, mode: S.mode, code: S.code, seats: seatsPub(), you: i } }); }); }
 function sendGo(only) {
-  S.seats.forEach((o, i) => { if (o.kind === 'peer' && (!only || o.id === only)) Net.send({ t: 'to', id: o.id, m: { t: 'go', mode: S.mode, seats: seatsPub(), you: i, g: S.gid } }); });
+  S.seats.forEach((o, i) => { if (o.kind === 'peer' && (!only || o.id === only)) Net.send({ t: 'to', id: o.id, m: { t: 'go', cfg: S.cfg, mode: S.mode, seats: seatsPub(), you: i, g: S.gid } }); });
 }
 function hostStart() {
   for (let i = 0; i < S.n; i++) if (S.seats[i].kind === 'empty') S.seats[i] = botOcc(i + 2);
@@ -305,8 +330,8 @@ function guestMsg(j) {
   if (j.t !== 'm' || !j.m) return;
   const m = j.m;
   if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); return; }
-  if (m.t === 'lob') { S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
-  else if (m.t === 'go') { S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
+  if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
+  else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
 }
 
@@ -321,9 +346,21 @@ function lobbyUI() {
     const e = o.kind === 'empty';
     return `<button class="seat${e ? ' empty' : ''} ${teams ? 't' + (i % 2) : ''}${S.sel2 === i ? ' sel' : ''}" data-i="${i}">${e ? '<span class="avw"><span class="av"><svg class="cr" viewBox="0 0 24 24"><use href="#st8"/></svg></span></span>' : avH(o.ava)}<span style="min-width:0"><div class="nm">${esc(o.name)}${i === S.me || o.kind === 'me' ? ' (вы)' : ''}</div><div class="sb">${e ? 'ждём друга' : o.kind === 'bot' ? 'бот' : 'игрок'}${teams ? ' · ' + (i % 2 ? 'команда Б' : 'команда А') : ''}</div></span></button>`;
   }).join('');
+  cfgUI();
   $('#lbH').textContent = host ? (teams ? 'Напарники сидят напротив: места 1 и 3 — команда А, 2 и 4 — команда Б. Коснитесь двух мест, чтобы поменять.' : 'Свободные места займут боты. Коснитесь двух мест, чтобы поменять.') : 'Ждём, пока хозяин начнёт игру…';
   $('#lbGo').disabled = !host || !S.code;
 }
+function cfgUI() {
+  const el = $('#lbCfg'), c = S.cfg; if (!el || !c) return; const host = S.role === 'host';
+  const row = (k, t, opts) => `<div class="cr2"><label>${t}</label><div class="chips">${opts.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${String(c[k]) === String(v) ? 'on' : ''}"${host ? '' : ' disabled'}>${l}</button>`).join('')}</div></div>`;
+  const h = row('thr', 'Играть до штрафных', [[6, '6'], [8, '8'], [12, '12']]) + row('clock', 'Скорость игры', [[120, '<b>Быстрая</b><small>2 мин</small>'], [300, '<b>Долгая</b><small>5 мин</small>'], [0, '<b>Без часов</b><small>без лимита</small>']]) + row('redeal', 'Пересдача при комбинации на раздаче', [[true, 'Да'], [false, 'Нет']]);
+  setH(el, h + (c.clock ? '<p class="hint" style="margin:6px 0 0">Часы у каждого игрока свои и идут только на его ходу. Время вышло — игрок проигрывает партию.</p>' : ''));
+}
+$('#lbCfg').onclick = e => {
+  const b = e.target.closest('button[data-k]'); if (!b || !S || S.role !== 'host' || S.started) return;
+  const k = b.dataset.k; let v = b.dataset.v; v = v === 'true' ? true : v === 'false' ? false : +v; S.cfg[k] = v;
+  if (k === 'thr') ST.thr = v; else if (k === 'redeal') ST.redeal = v; else if (k === 'clock') ST.clk = v; savS(); broadcastLobby();
+};
 $('#lbS').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b || !S || S.role !== 'host') return; const i = +b.dataset.i;
   if (S.sel2 == null || S.sel2 < 0) S.sel2 = i; else { const a = S.sel2; S.sel2 = -1; if (a !== i) { [S.seats[a], S.seats[i]] = [S.seats[i], S.seats[a]]; S.me = S.seats.findIndex(o => o.kind === 'me'); broadcastLobby(); } }
@@ -345,7 +382,7 @@ const nameOf = s => (S.seats[s] && S.seats[s].name) || '—';
 const nm = s => s === S.me ? 'Вы' : nameOf(s);
 function gotView(v) {
   if (!assetsOK()) { const s0 = S; s0.pendV = v; if (!s0.pendW) { s0.pendW = 1; needAssets(() => { s0.pendW = 0; if (S === s0 && s0.pendV) { const pv2 = s0.pendV; s0.pendV = null; gotView(pv2); } }); } return; }
-  const pv = S.V; S.V = v; S.me = v.me;
+  const pv = S.V; S.V = v; S.me = v.me; S.ck = v.ck ? { c: v.ck.c, r: v.ck.r, rt: performance.now() } : null;
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
@@ -361,7 +398,7 @@ function panel(s, pos, v) {
   const me = s === S.me;
   const label = S.mode === 'teams' ? (me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (me ? 'Вы' : nameOf(s));
   const pct = Math.min(100, 100 * pn / v.thr);
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}</div>${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}</div>${v.ck && o.kind !== 'bot' && !out ? `<i class="ck" data-s="${s}"></i>` : ''}${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());
@@ -463,7 +500,8 @@ function finale(v) {
   const m = $('#md'); if (m.dataset.k === 'fin') return; S.lastFin = v;
   const win = v.over && v.over.winners.includes(v.me);
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
-  openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div><p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
+  const why = v.over && v.over.why === 'time' ? `<p style="color:#f0a0a0;margin:0 0 6px">Время хода истекло: ${esc(v.over.losers.map(nm).join(' + '))}</p>` : '';
+  openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div>${why}<p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
     `<p style="color:var(--gold2);margin:0 0 10px">+${S.reward ? S.reward[0] : 0} монет · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { S.rm = null; closeM(); newGame(); sendGo(); pushAll(); }; }
   const rq = $('#rmq'); if (rq) rq.onclick = () => { Net.send({ t: 'm', m: { t: 'rematch' } }); rq.disabled = true; rq.textContent = 'Реванш предложен'; };
