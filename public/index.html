@@ -374,6 +374,9 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 .pcard .pw .lv{right:-3px;bottom:-3px;width:19px;height:21px;font:700 10.5px/1 'Playfair Display',var(--serif);font-variant-numeric:lining-nums;color:#3a2506;padding-top:1px;box-sizing:border-box;background:linear-gradient(160deg,#fff6d2,#e2bb5c 55%,#b88a2c);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:none;z-index:2}
 .pcard .pw .lv::before{content:'';position:absolute;inset:1.5px;z-index:-1;background:linear-gradient(160deg,#f7dc8c,#d7a93f 60%,#a77a22);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .pcard .pw{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#bDaily .ic,#bTop .ic{display:block;width:40px;height:40px;flex:none;background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+#bDaily .ic{background-image:url(ui2/i_daily.svg)}#bTop .ic{background-image:url(ui2/i_cup.webp)}
+.invite .ii{display:block;width:30px;height:30px;flex:none;background:url(ui2/i_invite.svg) center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
 /* v11 шрифт итогов */
 .srn{font:700 14px 'Playfair Display',var(--serif);letter-spacing:.01em;padding-top:6px}
 .src i{font:500 11px var(--sans);letter-spacing:.06em;color:#cdb97f}
@@ -420,10 +423,10 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
    <button class="mb" id="bShop"><span class="ic"><svg viewBox="0 0 24 24"><use href="#cart"/></svg></span><span><b>Магазин</b><small>Рубашки карт, столы, аватары</small></span><span class="sn">Скоро</span></button>
   </div>
   <div class="tiles">
-   <button class="tile" id="bDaily"><span class="ic"><svg viewBox="0 0 24 24"><use href="#cal"/></svg></span><span><b>Ежедневные задания</b><small>Скоро</small></span></button>
-   <button class="tile" id="bTop"><span class="ic"><svg viewBox="0 0 24 24"><use href="#cup"/></svg></span><span><b>Топ игроков</b><div class="tpav" id="topAv"></div></span></button>
+   <button class="tile" id="bDaily"><span class="ic"></span><span><b>Ежедневные задания</b><small>Скоро</small></span></button>
+   <button class="tile" id="bTop"><span class="ic"></span><span><b>Топ игроков</b><div class="tpav" id="topAv"></div></span></button>
   </div>
-  <button class="invite" id="bInv"><svg viewBox="0 0 24 24"><use href="#tgp"/></svg><span>Пригласи друга в игру</span></button>
+  <button class="invite" id="bInv"><i class="ii"></i><span>Пригласи друга в игру</span></button>
  </div>
  <nav class="tabs"><button class="on" data-tab="home"><svg viewBox="0 0 24 24"><use href="#hom"/></svg>Главная</button><button data-tab="friends"><svg viewBox="0 0 24 24"><use href="#ppl"/></svg>Друзья</button><button data-tab="league"><svg viewBox="0 0 24 24"><use href="#cup"/></svg>Лига</button><button data-tab="shop"><svg viewBox="0 0 24 24"><use href="#cart"/></svg>Магазин</button><button data-tab="set"><svg viewBox="0 0 24 24"><use href="#gear"/></svg>Настройки</button></nav>
 </section>
