@@ -15,16 +15,17 @@ function verifyInitData(initData, token, maxAgeSec) {
     const age = Date.now() / 1000 - Number(p.get('auth_date') || 0);
     if (!(age >= -300 && age < (maxAgeSec || 7 * 86400))) return null;
     const u = JSON.parse(p.get('user') || 'null'); if (!u || !u.id) return null;
-    return { id: String(u.id), name: u.first_name || '' };
+    return { id: String(u.id), name: u.first_name || '', photo: typeof u.photo_url === 'string' ? u.photo_url : '' };
   } catch (e) { return null; }
 }
 
+const PHOTO = /^https:\/\/(t\.me\/i\/userpic\/\d+\/[\w-]+\.(jpg|jpeg|png|svg|webp)|cdn\d*\.(cdn-telegram\.org|telesco\.pe)\/[\w\/.-]+)(\?[\w=&%.-]*)?$/;
 const num = (x, d) => (typeof x === 'number' && isFinite(x) && x >= 0 ? Math.min(Math.floor(x), 1e9) : d);
 function cleanProfile(p) {
   p = p || {}; const st = {};
   for (const m of ['duel', 'ffa', 'trio', 'teams']) { const s = p.st && p.st[m]; if (s) st[m] = { g: num(s.g, 0), w: Math.min(num(s.w, 0), num(s.g, 0)) }; }
   const ava = typeof p.ava === 'string' && p.ava.length <= 20000 ? p.ava : 'g:0';
-  const out = { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st };
+  const out = { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st, tg: p.tg === 0 ? 0 : 1 };
   const q = p.dq; if (q && typeof q.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(q.d)) {
     const a3 = (x, f) => [0, 1, 2].map(i => f(Array.isArray(x) ? x[i] : 0));
     out.dq = { d: q.d, p: a3(q.p, v => Math.min(99, num(v, 0))), c: a3(q.c, v => (v ? 1 : 0)), s: Math.min(999, num(q.s, 0)), l: /^\d{4}-\d\d-\d\d$/.test(q.l || '') ? q.l : '' };
@@ -33,7 +34,7 @@ function cleanProfile(p) {
 }
 // Слияние при расхождении: прогресс никогда не теряется (берём максимум), имя и аватар — с сервера.
 function merge(srv, cli) {
-  const out = { name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
+  const out = { tg: cli.tg, name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
   const dq = [srv.dq, cli.dq].filter(Boolean).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b.c.reduce((x, y) => x + y, 0) + b.s) - (a.c.reduce((x, y) => x + y, 0) + a.s)))[0]; if (dq) out.dq = dq;
   for (const m of new Set([...Object.keys(srv.st), ...Object.keys(cli.st)])) {
     const a = srv.st[m] || { g: 0, w: 0 }, b = cli.st[m] || { g: 0, w: 0 };
@@ -49,7 +50,7 @@ module.exports = function (dir) {
     timer = null; try { const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(db)); fs.renameSync(t, file); } catch (e) { }
   }
   const save = () => { if (!timer) { timer = setTimeout(flush, 1500); timer.unref && timer.unref(); } };
-  const info = id => { const a = db[id]; if (!a) return null; const av = a.profile.ava; return { id, name: a.profile.name, ava: /^g:\d{1,2}$/.test(av) ? av : 'g:0', lv: 1 + Math.floor(a.profile.xp / 100), seen: a.seen }; };
+  const info = id => { const a = db[id]; if (!a) return null; const av = a.profile.ava; return { id, name: a.profile.name, ava: a.pic && PHOTO.test(a.pic) ? a.pic : /^g:\d{1,2}$/.test(av) ? av : 'g:0', lv: 1 + Math.floor(a.profile.xp / 100), seen: a.seen }; };
   const ensure = id => { const a = db[id]; if (a) { a.friends = a.friends || []; a.recent = a.recent || []; } return a; };
   return {
     flush, count: () => Object.keys(db).length,
@@ -99,8 +100,8 @@ module.exports = function (dir) {
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = Math.min(cli.coins, 20000); a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
-      a.seen = now;
+      if (!a) { cli.coins = Math.min(cli.coins, 20000); a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
       // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
       const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
       if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins }; a.rev++; }

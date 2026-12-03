@@ -31,9 +31,12 @@ const tgStart = () => {
 const tgFriend = () => { let p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; if (!p) { const m = /tgWebAppStartParam=([A-Za-z0-9_-]+)/.exec(location.hash + '&' + location.search); if (m) p = m[1]; } const m = typeof p === 'string' && /^f_([a-f0-9]{12})$/.exec(p); return m ? m[1] : null; };
 const BADW = /(хуй|хуе|хуя|хуи|пизд|бляд|блят|залуп|пидор|пидар|мудак|гандон|ебан|ебат|ебал|ёбан|ёбал|шлюх|сука|суки|fuck|shit|nigg|cunt|bitch)/i;
 const cleanName = s => { let n = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/(https?:\/\/\S*|t\.me\S*|www\.\S*|@\w+)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || BADW.test(n.replace(/[\s._\-*0]/g, '')) ? 'Игрок' : n; };
-const safeAva = (a, n) => /^g:\d{1,2}$/.test(a || '') ? a : 'g:' + ([...String(n || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 12;
+const PHOTO = /^https:\/\/(t\.me\/i\/userpic\/\d+\/[\w-]+\.(jpg|jpeg|png|svg|webp)|cdn\d*\.(cdn-telegram\.org|telesco\.pe)\/[\w\/.-]+)(\?[\w=&%.-]*)?$/;
+const safeAva = (a, n) => /^g:\d{1,2}$/.test(a || '') || (typeof a === 'string' && a.length < 300 && PHOTO.test(a)) ? a : 'g:' + ([...String(n || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 12;
 let P = ls.get('bk_pf', null) || { name: 'Игрок', ava: 'g:0', st: {} };
 if (!/^(g:\d+|data:)/.test(P.ava || '')) P.ava = 'g:0';
+const TGPIC = (() => { try { const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user; return u && typeof u.photo_url === 'string' && PHOTO.test(u.photo_url) ? u.photo_url : ''; } catch (e) { return ''; } })();
+const myAva = () => P.tgp !== false && TGPIC ? TGPIC : P.ava;
 tg(w => { const u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name && (!P.name || P.name === 'Игрок')) { P.name = cleanName(u.first_name); ls.set('bk_pf', P); } });
 if (typeof P.coins !== 'number') P.coins = 1000; if (typeof P.xp !== 'number') P.xp = 0;
 const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейстер'], [6, 'Мастер'], [3, 'Игрок'], [0, 'Новичок']], rankOf = () => RANKS.find(r => lvl() >= r[0])[1];
@@ -52,7 +55,7 @@ const Acct = {
     if (!this.on()) return null;
     try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code, ...extra }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   },
-  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st, dq: P.dq }; },
+  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st, dq: P.dq, tg: P.tgp === false ? 0 : 1 }; },
   key(b) { return JSON.stringify({ ...b, coins: 0 }); },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
   async sync(keep) {
@@ -64,7 +67,7 @@ const Acct = {
       P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
       if (this.key(this.body()) !== sentKey) { this.later(); return; }
       const q = j.profile; if (!q || this.key(q) === sentKey) return;
-      P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; if (q.dq) P.dq = q.dq; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
+      P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; if (q.dq) P.dq = q.dq; if (q.tg !== undefined) P.tgp = q.tg !== 0; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
     } catch (e) { } finally { this.busy = false; }
   }
 };
@@ -87,7 +90,7 @@ function needAssets(cb) {
   let l = $('#ldr'); if (l) l.hidden = false;
   const t = setInterval(() => { if (assetsOK()) { clearInterval(t); if (l) l.hidden = true; cb(); } }, 120);
 }
-const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
+const avH = (a, cls) => { a = a || 'g:0'; if (a.startsWith('https://') && PHOTO.test(a)) return `<span class="avw"><span class="av photo ${cls || ''}" style='--ap:url("${a}")'></span></span>`; if (a.startsWith('data:image/')) return `<span class="avw"><span class="av photo ${cls || ''}" style="--ap:url(${a})"></span></span>`; const n = /^g:(\d+)$/.test(a) ? +a.slice(2) : 0; return `<span class="avw"><img class="av em ${cls || ''}" src="ui/av${n % 12}.webp" alt="" draggable="false"></span>`; };
 
 // ---------- экраны ----------
 function tgNav(n) { tg(w => { if (n === 'home') { w.BackButton.hide(); w.disableClosingConfirmation && w.disableClosingConfirmation(); } else { w.BackButton.show(); if (n === 'game') w.enableClosingConfirmation && w.enableClosingConfirmation(); } }); }
@@ -182,7 +185,7 @@ async function topM() {
 }
 function homeUI() {
   sceneUI();
-  $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
+  $('#meAv').innerHTML = avH(myAva()) + `<span class="lv">${lvl()}</span>`;
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
   $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${wins() * 25}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU'); dqTile();
@@ -231,7 +234,7 @@ function netBadge(v) { $('#net').hidden = !(v && S && S.role !== 'local' && !$('
 let S = null, gidC = 0;
 const seatsPub = () => S.seats.map(o => ({ name: cleanName(o.name), ava: safeAva(o.ava, o.name), kind: o.kind === 'peer' ? 'human' : o.kind === 'me' ? 'human' : o.kind, off: !!o.off }));
 function botOcc(i) { return { kind: 'bot', name: BN[i % BN.length], ava: BA[i % BA.length] }; }
-function meOcc() { return { kind: 'me', name: P.name, ava: P.ava }; }
+function meOcc() { return { kind: 'me', name: P.name, ava: myAva() }; }
 function newSession(role, mode) {
   endSession();
   const n = MODES[mode].n;
@@ -453,12 +456,12 @@ function guestMsg(j) {
     const t = { noroom: 'Комната не найдена или уже закрыта', locked: 'Игра уже началась', full: 'В комнате нет мест', coins: 'Не хватает монет для ставки ' + (j.stake || ''), auth: 'Стол со ставкой доступен только в Telegram', file: 'Онлайн работает только с сервера' }[j.e] || 'Не удалось войти';
     endSession(); scr('join'); $('#jc').textContent = location.hash.slice(3); $('#jm').textContent = t; return;
   }
-  if (j.t === 'joined') { ss.set('bk_room', { role: 'g', code: S.code, token: j.token }); Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); if (!j.hostOn) $('#lbM').textContent = 'Хост переподключается…'; return; }
+  if (j.t === 'joined') { ss.set('bk_room', { role: 'g', code: S.code, token: j.token }); Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); if (!j.hostOn) $('#lbM').textContent = 'Хост переподключается…'; return; }
   if (j.t === 'closed') { const w = j.why; endSession(); scr('home'); toast(w === 'kick' ? 'Вас исключили' : 'Комната закрыта'); return; }
   if (j.t === 'host') { if (!j.on) toast('Хост потерял связь…'); return; }
   if (j.t !== 'm' || !j.m) return;
   const m = j.m;
-  if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); return; }
+  if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); return; }
   if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.cd = m.cd == null ? null : m.cd; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
   else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'ck') { if (m.ck) S.ck = { c: m.ck.c, r: m.ck.r, rt: performance.now() }; }
@@ -652,20 +655,21 @@ function closeM() { const m = $('#md'); m.innerHTML = ''; m.dataset.k = ''; m.da
 function profileM() {
   const st = Object.entries(MODES).map(([k, d]) => { const x = P.st[k] || { g: 0, w: 0 }; return `<tr><td>${d.name}</td><td>${x.g}</td><td>${x.w}</td><td>${x.g ? Math.round(100 * x.w / x.g) + '%' : '—'}</td></tr>`; }).join('');
   openM(`<div class="sheet"><h2 class="gold">Профиль</h2><label>Аватар</label><div class="avs" id="avs">${AV.map(a => `<button data-a="${a}" class="${P.ava === a ? 'on' : ''}">${avH(a)}</button>`).join('')}${P.ava.startsWith('data:') ? `<button class="on">${avH(P.ava)}</button>` : ''}</div><label class="btn o" style="width:100%">Загрузить фото<input id="pf" type="file" accept="image/*" hidden></label><label>Имя</label><input type="text" id="pn" maxlength="16" value="${esc(P.name)}"><label>Статистика</label><table class="tbl"><tr><th>Режим</th><th>Игр</th><th>Побед</th><th>%</th></tr>${st}</table><button class="btn g" id="ok" style="width:100%;margin-top:16px">Готово</button></div>`, 'prof');
-  $('#avs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; P.ava = b.dataset.a; savP(); $('#avs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const ma = $('#meAv'); if (ma) ma.innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`; };
+  $('#avs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; P.ava = b.dataset.a; savP(); $('#avs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const ma = $('#meAv'); if (ma) ma.innerHTML = avH(myAva()) + `<span class="lv">${lvl()}</span>`; };
   $('#pf').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); P.ava = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(u); const pn0 = $('#pn') ? $('#pn').value : ''; savP(); profileM(); $('#pn').value = pn0; homeUI(); }; im.onerror = () => toast('Не удалось открыть фото'); im.src = u; };
   $('#ok').onclick = () => { P.name = cleanName($('#pn').value); savP(); closeM(); homeUI(); };
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
-  <label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  ${TG ? `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="tgPic" ${P.tgp !== false ? 'checked' : ''}> Показывать моё фото из Telegram</label><p class="hint" style="text-align:left;margin:4px 0 0">Если выключить, вместо фото будет выбранный самоцвет. Фото видят другие игроки за столом и в рейтинге.</p>` : ''}<label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
   $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; document.body.dataset.th = ST.th; savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
+  const tgc = $('#tgPic'); if (tgc) tgc.onchange = () => { P.tgp = tgc.checked; savP(); homeUI(); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
 }
 function feedbackM() {
