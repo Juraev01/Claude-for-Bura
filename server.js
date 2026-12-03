@@ -248,7 +248,7 @@ wss.on('connection', (ws, req) => {
       }
       if (uid) { r.guests.get(id).uid = uid; meetAll(r); }
       role = 'g'; rc = j.code.toUpperCase(); gid = id;
-      send(ws, { t: 'joined', id, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
+      send(ws, { t: 'joined', id, look: r.look || null, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
       return send(r.host.ws, { t: 'peer', id, on: true });
     }
     const r = rooms.get(rc); if (!r || !role) return;
@@ -258,6 +258,12 @@ wss.on('connection', (ws, req) => {
       return;
     }
     // хост
+    if (j.t === 'look') { // оформление стола хозяина: только то, чем он владеет (бесплатное — любой)
+      const ok = (list, id) => { const it = typeof id === 'string' && list.find(x => x.id === id); return it && (!it.price || Acc.owns(r.huid, id)) ? id : null; };
+      r.look = { th: ok(Shop.TABLES, j.th) || 'emerald', bk: ok(Shop.BACKS, j.bk) || 'b_classic' };
+      for (const g of r.guests.values()) send(g.ws, { t: 'look', ...r.look });
+      return;
+    }
     if (j.t === 'to') { const g = r.guests.get(j.id); if (g) send(g.ws, { t: 'm', m: j.m }); return; }
     if (j.t === 'all') { for (const g of r.guests.values()) send(g.ws, { t: 'm', m: j.m }); return; }
     if (j.t === 'lock') { r.locked = !!j.v; return; }

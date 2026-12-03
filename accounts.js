@@ -98,6 +98,7 @@ module.exports = function (dir) {
     info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
     coins: id => (db[id] ? db[id].profile.coins : null),
+    owns: (uid, id) => !!(uid && db[uid] && (db[uid].profile.own || []).includes(id)),
     addCrowns(id, d) { const a = db[id]; if (!a) return null; a.profile.cr = Math.max(0, Math.min(1e9, (a.profile.cr || 0) + Math.floor(d))); save(); return a.profile.cr; },
     buy(uid, id, price) {
       const a = db[uid]; if (!a) return { ok: false, why: 'auth' }; const own = a.profile.own = a.profile.own || [];

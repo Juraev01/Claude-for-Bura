@@ -80,13 +80,21 @@ const AS = { done: new Set(), keep: [], t0: Date.now() };
 function loadImg(u) { return new Promise(res => { if (AS.done.has(u)) return res(); const i = new Image(); i.decoding = 'async'; const f = () => { AS.done.add(u); res(); }; i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(f); }; i.onerror = f; i.src = u; AS.keep.push(i); }); }
 const tblUrl = t => { const i = Shop.byTh(t); return i ? i.img : 'table_emerald.webp'; };
 const owns = id => { const it = Shop.get(id); return !it || !it.price || (P.own || []).includes(id); };
-function applyTh(th) {
-  const it = Shop.byTh(th); if (!it || !owns(it.id)) { th = 'emerald'; ST.th = th; }
+function applyTh(th, force) {
+  const it = Shop.byTh(th); if (!force && (!it || !owns(it.id))) { th = 'emerald'; ST.th = th; } else if (!it) th = 'emerald';
   if (!$('#tbi-' + th)) { const im = document.createElement('img'); im.className = 'tbi'; im.id = 'tbi-' + th; im.src = tblUrl(th); im.alt = ''; im.draggable = false; const f = document.querySelector('.tbi'); if (f) f.before(im); else document.body.appendChild(im); }
   document.body.dataset.th = th;
 }
 function applyBack() { const it = Shop.get(ST.bk || 'b_classic'); Art.setBack(it && owns(it.id) ? it.img : 'cards/back.webp'); }
 applyTh(ST.th); applyBack();
+// оформление хозяина: гость видит стол и рубашку хозяина, если не выключил в настройках; иначе — стандартные
+function ownLook() { applyTh(ST.th); applyBack(); }
+function lookApply() {
+  if (!S || S.role !== 'guest') return ownLook();
+  const L = ST.lk !== false && S.look ? S.look : null, tb = L && Shop.get(L.th), bk = L && Shop.get(L.bk);
+  applyTh(tb && tb.th || 'emerald', true); Art.setBack(bk ? bk.img : 'cards/back.webp');
+}
+function sendLook() { if (S && S.role === 'host') Net.send({ t: 'look', th: (Shop.byTh(ST.th) || {}).id, bk: ST.bk || 'b_classic' }); }
 const assetsCrit = () => [tblUrl(ST && ST.th || 'emerald'), Art.IMGS[Art.IMGS.length - 1], ...['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp'), ...Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), 'ui/btn_gold.webp', 'ui/btn_dark.webp', 'ui/pill.webp', 'ui/coin.webp', 'ui/card_icon.webp', 'ui2/tag.webp', 'ui2/cnt.webp', ...Art.IMGS];
 const assetsOK = () => Date.now() - AS.t0 > 20000 || assetsCrit().every(u => AS.done.has(u));
 (function warm() {
@@ -197,7 +205,7 @@ function shopM(tab) {
   $('#shX').onclick = closeM;
   $$('#md .shi button[data-a]').forEach(b => b.onclick = () => {
     const it = Shop.get(b.dataset.id); if (!it) return;
-    if (b.dataset.a === 'eq') { if (tab === 'backs') { ST.bk = it.id; savS(); applyBack(); } else { ST.th = it.th; applyTh(it.th); savS(); } return shopM(tab); }
+    if (b.dataset.a === 'eq') { if (tab === 'backs') { ST.bk = it.id; savS(); } else { ST.th = it.th; savS(); } ownLook(); sendLook(); return shopM(tab); }
     if (!Acct.on()) return toast('Покупки доступны в Telegram');
     if (P.coins < it.price) return toast('Не хватает монет: нужно ' + fmtN(it.price));
     openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Купить?</h2><p style="margin:0 0 6px;font-size:17px"><b>${it.name}</b></p><p class="hint" style="margin:0 0 14px">${tab === 'backs' ? 'Рубашка карт' : 'Стол'} за ${CI}${fmtN(it.price)}</p><button class="btn g" id="byY" style="width:100%">Купить</button><button class="btn o" id="byN" style="width:100%;margin-top:10px">Отмена</button></div>`, 'buy');
@@ -208,7 +216,7 @@ function shopM(tab) {
       if (!r) { toast('Нет связи с сервером'); return shopM(tab); }
       if (!r.ok) { toast(r.why === 'coins' ? 'Не хватает монет' : r.why === 'owned' ? 'Уже куплено' : 'Не удалось купить'); return shopM(tab); }
       P.own = r.own; P.coins = r.coins + (P.pend || 0); ls.set('bk_pf', P);
-      if (tab === 'backs') { ST.bk = it.id; savS(); applyBack(); } else { ST.th = it.th; applyTh(it.th); savS(); }
+      if (tab === 'backs') { ST.bk = it.id; savS(); } else { ST.th = it.th; savS(); } ownLook(); sendLook();
       const ce = $('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU'); toast('Куплено: ' + it.name); shopM(tab);
     };
   });
@@ -285,7 +293,7 @@ function newSession(role, mode) {
 function endSession(keepNet) {
   if (S) { clearTimeout(S.dt); }
   if (!keepNet) Net.close();
-  S = null; ss.set('bk_room', null);
+  S = null; ss.set('bk_room', null); ownLook();
 }
 
 // ---- локальная игра с ботами ----
@@ -382,6 +390,7 @@ function startHostNet(mode) {
 }
 function hostMsg(j) {
   if (!S || S.role !== 'host') return;
+  if (j.t === 'created') sendLook();
   if (j.t === 'escrow') return escrowReply(j);
   if (j.t === 'bal') return bal(j);
   if (j.t === 'settled') return settled(j);
@@ -506,7 +515,8 @@ function guestMsg(j) {
     const t = { noroom: 'Комната не найдена или уже закрыта', locked: 'Игра уже началась', full: 'В комнате нет мест', coins: 'Не хватает монет для ставки ' + (j.stake || ''), auth: 'Стол со ставкой доступен только в Telegram', file: 'Онлайн работает только с сервера' }[j.e] || 'Не удалось войти';
     endSession(); scr('join'); $('#jc').textContent = location.hash.slice(3); $('#jm').textContent = t; return;
   }
-  if (j.t === 'joined') { ss.set('bk_room', { role: 'g', code: S.code, token: j.token }); Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); if (!j.hostOn) $('#lbM').textContent = 'Хост переподключается…'; return; }
+  if (j.t === 'look') { S.look = j; return lookApply(); }
+  if (j.t === 'joined') { S.look = j.look || null; lookApply(); ss.set('bk_room', { role: 'g', code: S.code, token: j.token }); Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); if (!j.hostOn) $('#lbM').textContent = 'Хост переподключается…'; return; }
   if (j.t === 'closed') { const w = j.why; endSession(); scr('home'); toast(w === 'kick' ? 'Вас исключили' : 'Комната закрыта'); return; }
   if (j.t === 'host') { if (!j.on) toast('Хост потерял связь…'); return; }
   if (j.t !== 'm' || !j.m) return;
@@ -728,13 +738,15 @@ function profileM() {
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${Shop.TABLES.filter(t => owns(t.id)).map(t => `<button data-t="${t.th}" class="${ST.th === t.th ? 'on' : ''}">${t.name}</button>`).join('')}</div>
+  <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="lkc" ${ST.lk !== false ? 'checked' : ''}> Оформление стола и карт от хозяина</label><p class="hint" style="text-align:left;margin:4px 0 0">В онлайн-игре вы видите стол и рубашку карт хозяина. Если выключить, у вас всегда стандартный стол и стандартная рубашка.</p>
   ${TG ? `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="tgPic" ${P.tgp !== false ? 'checked' : ''}> Показывать моё фото из Telegram</label><p class="hint" style="text-align:left;margin:4px 0 0">Если выключить, вместо фото будет выбранный самоцвет. Фото видят другие игроки за столом и в рейтинге.</p>` : ''}<label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
   $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
-  $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; applyTh(ST.th); savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; savS(); ownLook(); sendLook(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#lkc').onchange = e => { ST.lk = e.target.checked; savS(); lookApply(); };
   const tgc = $('#tgPic'); if (tgc) tgc.onchange = () => { P.tgp = tgc.checked; savP(); homeUI(); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
 }
