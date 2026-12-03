@@ -169,6 +169,17 @@ function dqGame(won) {
   if (won) dqEv('winreal', 1);
   if (Acct.on() && S.code) Acct.social('tbl', null, S.code).then(r => { if (r && r.fr) dqEv('friend', 1); });
 }
+// ---------- топ игроков ----------
+async function topM() {
+  if (!Acct.on()) { openM('<div class="sheet"><h2 class="gold">Топ игроков</h2><p class="hint" style="text-align:center">Рейтинг работает в Telegram: игроков знаем по их аккаунтам.</p><button class="btn o" id="tpX" style="width:100%;margin-top:12px">Закрыть</button></div>', 'top'); $('#tpX').onclick = closeM; return; }
+  const row = u => `<div class="tr${u.me ? ' me' : ''}"><i class="rk r${u.rank <= 3 ? u.rank : 0}">${u.rank}</i><div class="fa">${avH(u.ava)}</div><div class="fn"><b>${esc(cleanName(u.name))}${u.me ? ' (вы)' : ''}</b><small>уровень ${u.lv}</small></div><span class="cw"><img src="ui2/crown_g.webp" alt="">${u.crowns}</span></div>`;
+  const shell = inner => `<div class="sheet tps"><h2 class="gold">Топ игроков</h2><div class="trl">${inner}</div><p class="hint" style="text-align:center;margin:8px 0 0">Корона даётся за каждую победу: 25 за партию</p><button class="btn o" id="tpX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
+  openM(shell('<p class="hint" style="text-align:center;margin:18px 0">Загрузка…</p>'), 'top'); $('#tpX').onclick = closeM; const stamp = $('#md').dataset.s = String(Math.random());
+  let d = null; try { const r = await fetch('/api/top', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData }) }); d = r.ok ? await r.json() : null; } catch (e) { }
+  if ($('#md').dataset.s !== stamp || $('#md').dataset.k !== 'top') return;
+  const inner = !d ? '<p class="hint" style="text-align:center;margin:18px 0">Не удалось загрузить рейтинг. Проверьте связь.</p>' : !d.list.length ? '<p class="hint" style="text-align:center;margin:18px 0">Пока никого. Выиграйте партию, и вы попадёте в рейтинг.</p>' : d.list.map(row).join('') + (d.me && d.me.rank > d.list.length ? '<div class="trg">…</div>' + row(d.me) : '');
+  $('#md .trl').innerHTML = inner;
+}
 function homeUI() {
   sceneUI();
   $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
@@ -747,7 +758,8 @@ function surrenderM() {
 $('#sur').onclick = surrenderM;
 $('#meBtn').onclick = profileM;
 $('#bDaily').onclick = dailyM;
-['#bTour', '#bShop', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
+$('#bTop').onclick = topM;
+['#bTour', '#bShop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
 $('#bInv').onclick = () => tgInvite(); $('#lbFr').onclick = () => friendsM();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
 $$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });

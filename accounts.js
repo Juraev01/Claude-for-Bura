@@ -62,6 +62,14 @@ module.exports = function (dir) {
       }
       if (ch) save();
     },
+    // рейтинг по коронам: 25 за каждую победу; в списке только имя, аватар-пресет, уровень и короны (без идентификаторов)
+    top(uid, n) {
+      const crowns = a => 25 * Object.values(a.profile.st || {}).reduce((t, x) => t + (x.w || 0), 0);
+      const all = Object.entries(db).map(([id, a]) => ({ id, a, c: crowns(a) })).filter(x => x.c > 0 || x.id === String(uid)).sort((x, y) => y.c - x.c || y.a.profile.xp - x.a.profile.xp || String(x.id).localeCompare(String(y.id)));
+      const row = (x, i) => { const i2 = info(x.id); return { rank: i + 1, name: i2.name, ava: i2.ava, lv: i2.lv, crowns: x.c, me: x.id === String(uid) }; };
+      const at = all.findIndex(x => x.id === String(uid));
+      return { list: all.slice(0, n || 20).map(row), me: at >= 0 ? row(all[at], at) : null, total: all.length };
+    },
     social(uid) {
       const a = ensure(uid); if (!a) return { friends: [], recent: [] };
       const fs_ = new Set(a.friends);

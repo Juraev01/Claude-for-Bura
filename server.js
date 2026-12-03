@@ -57,6 +57,14 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
     }, 30000);
   }
+  if (req.method === 'POST' && u.pathname === '/api/top') {
+    if (limited(ip, 'top', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
+      if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(Acc.top(user.id, 20)));
+    });
+  }
   if (req.method === 'POST' && u.pathname === '/api/social') {
     if (limited(ip, 'so', 120, 3600e3)) { res.writeHead(429); return res.end('slow'); }
     return body(req, res, j => {
