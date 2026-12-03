@@ -29,6 +29,8 @@ function body(req, res, cb, max) {
   req.on('data', d => { b += d; if (b.length > (max || 8000) && !dead) { dead = true; res.writeHead(413); res.end(); req.destroy(); } });
   req.on('end', () => { if (dead) return; try { cb(JSON.parse(b)); } catch (e) { res.writeHead(400); res.end('bad'); } });
 }
+const Acc = require('./accounts')(DATA), BOT_TOKEN = process.env.BOT_TOKEN || '';
+process.on('SIGTERM', () => { try { Acc.flush(); } catch (e) { } });
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
@@ -45,6 +47,15 @@ const server = http.createServer((req, res) => {
       if (stopBot && stopBot.notify) stopBot.notify('📝 Новый отзыв\n' + text + (j.contact ? '\n\nКонтакт: ' + clip(j.contact, 120) : '') + (j.ctx ? '\n(' + clip(j.ctx, 100) + ')' : ''));
       res.writeHead(200); res.end('ok');
     });
+  }
+  if (req.method === 'POST' && u.pathname === '/api/profile') {
+    if (limited(ip, 'pf', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
+      if (!user) { res.writeHead(401); return res.end('auth'); }
+      const r = Acc.sync(user, j.profile, j.rev);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
+    }, 30000);
   }
   if (req.method === 'POST' && u.pathname === '/log') {
     if (limited(ip, 'lg', 20, 3600e3)) { res.writeHead(429); return res.end('slow'); }

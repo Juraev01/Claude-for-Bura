@@ -40,7 +40,26 @@ const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 if (!ST.lv) ST.lv = 'master';
 if (!P.st) P.st = {};
-const savP = () => ls.set('bk_pf', P), savS = () => ls.set('bk_st', ST);
+const savP = () => { ls.set('bk_pf', P); Acct.later(); }, savS = () => ls.set('bk_st', ST);
+// аккаунт на сервере: вход по подписи Telegram, прогресс переезжает между устройствами
+const Acct = {
+  t: null, busy: false,
+  on() { return !!(TG && TG.initData); },
+  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st }; },
+  later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
+  async sync(keep) {
+    if (!this.on() || this.busy) { if (this.busy) this.later(); return; }
+    this.busy = true; const sent = JSON.stringify(this.body());
+    try {
+      const r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0) }) });
+      if (!r.ok) return; const j = await r.json(); ls.set('bk_rev', j.rev);
+      if (JSON.stringify(this.body()) !== sent) { this.later(); return; }
+      const q = j.profile; if (!q || JSON.stringify(q) === sent) return;
+      P.name = q.name; P.ava = q.ava; P.coins = q.coins; P.xp = q.xp; P.st = q.st; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
+    } catch (e) { } finally { this.busy = false; }
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Acct.t) { clearTimeout(Acct.t); Acct.t = null; Acct.sync(true); } });
 document.body.dataset.th = ST.th;
 
 // прогрев картинок: декодируем заранее, чтобы раздача и ходы не лагали
@@ -521,7 +540,7 @@ function route() {
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.check(); });
 addEventListener('pageshow', () => Net.check()); addEventListener('online', () => Net.check()); addEventListener('focus', () => Net.check());
-fit(); route(); homeUI();
+fit(); route(); homeUI(); Acct.sync();
 document.addEventListener('contextmenu', e => e.preventDefault());
 window.__bk = { get S() { return S; }, startLocal };
 })();
