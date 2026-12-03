@@ -63,7 +63,7 @@ const server = http.createServer((req, res) => {
     return body(req, res, j => {
       const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
       if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
-      const it = Shop.get(String(j.id || '')), out = it && it.price > 0 ? Acc.buy(user.id, it.id, it.price) : { ok: false, why: 'item' };
+      const it = Shop.get(String(j.id || '')), out = it && it.price > 0 && it.tier === 's' ? Acc.buy(user.id, it.id, it.price) : { ok: false, why: 'item' };
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
     });
   }
