@@ -18,7 +18,8 @@ const post = (u, b) => fetch('http://localhost:3116' + u, { method: 'POST', body
   await p.goto('http://localhost:3116/?fast'); await p.waitForTimeout(1500);
   await p.click('.tabs [data-tab=friends]'); await p.waitForTimeout(900);
   await p.screenshot({ path: '/tmp/claude-0/shots/fr1.png' });
-  await p.click('#md .tabs2 [data-t=recent]'); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/claude-0/shots/fr2.png' });
+  await p.evaluate(() => { window.__n = document.querySelector('#md .frs'); });
+  await p.click('#md .tabs2 [data-t=recent]'); if (!(await p.evaluate(() => window.__n === document.querySelector('#md .frs')))) bad.push('modal re-created on tab switch (flicker)'); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/claude-0/shots/fr2.png' });
   await p.click('#md .fr button[data-op=add]'); await p.waitForTimeout(700);
   const cnt = await p.evaluate(() => document.querySelectorAll('#md .fr').length); if (cnt !== 1) bad.push('recent after add: ' + cnt);
   console.log('PROBLEMS', bad); await br.close(); srv.kill(); process.exit(0);

@@ -45,6 +45,7 @@ const BASE = 'http://localhost:3111';
   console.log('final', JSON.stringify(fin)); if (!done) bad.push('game not finished');
   console.log('leaks', leaks.n); if (leaks.n) bad.push('leaks');
   // повторная игра
+  const rq = await gs[0].$('#rmq'); if (rq) { await gs[0].evaluate(() => document.querySelector('#rmq').click()); await host.waitForTimeout(600); const t = await host.evaluate(() => (document.querySelector('#again') || {}).textContent || ''); if (!/просят/.test(t)) bad.push('rematch request not shown: ' + t); }
   const again = await host.$('#again'); if (again) { await host.evaluate(() => document.querySelector('#again').click()); await host.waitForTimeout(800); const r = await gs[0].evaluate(() => ({ ph: __bk.S.V.phase, r: __bk.S.V.round })); console.log('rematch guest view', JSON.stringify(r)); if (r.r !== 1) bad.push('rematch'); }
   console.log('PROBLEMS', bad); await b.close(); process.exit(0);
 })();
