@@ -116,23 +116,26 @@ function sceneUI() {
 }
 // ---------- ежедневные задания ----------
 // type: play — сыграть партии; friend — онлайн-партия с другом; combo — особая комбинация; winreal — победа над живыми игроками
-const DQ_POOL = [
-  [{ id: 'e1', type: 'play', need: 2, text: 'Сыграть 2 партии' }, { id: 'e2', type: 'play', need: 3, text: 'Сыграть 3 партии' }],
-  [{ id: 'm1', type: 'friend', need: 1, text: 'Сыграть онлайн с другом' }, { id: 'm2', type: 'combo', need: 1, text: 'Собрать особую комбинацию' }],
-  [{ id: 'h1', type: 'winreal', need: 2, text: 'Выиграть 2 партии у живых игроков' }, { id: 'h2', type: 'combo', need: 3, text: 'Собрать 3 особые комбинации' }]
-];
-const DQ_TIER = ['Лёгкое', 'Среднее', 'Сложное'], DQ_REW = [100, 200, 400], DQ_STREAK = 25;
+const DQ_KN = { 3: 2, 2: 3, 1: 3, 0: 2 }; // сколько раз собрать комбинацию (3 бура, 2 «4 конца», 1 молодка, 0 москва)
+const DQ_KO = [3, 2, 1, 0], DQ_REW = [100, 200, 400], DQ_STREAK = 25;
+const dqCombo = k => ({ id: 'c' + k, type: 'combo', kind: k, need: DQ_KN[k], text: `Собрать «${CNAME[k]}» ×${DQ_KN[k]}` });
+function dqTasks(d) {
+  const n = dqDays(d), ko = DQ_KO;
+  const easy = [{ id: 'e1', type: 'play', need: 5, text: 'Сыграть 5 партий' }, { id: 'e2', type: 'play', need: 7, text: 'Сыграть 7 партий' }][n % 2];
+  const mid = n % 2 ? { id: 'm1', type: 'friend', need: 2, text: 'Сыграть 2 партии онлайн с другом' } : dqCombo(ko[n % 4]);
+  const hard = n % 2 ? dqCombo(ko[(n + 1) % 4]) : { id: 'h1', type: 'winreal', need: 5, text: 'Выиграть 5 партий у живых игроков' };
+  return [easy, mid, hard];
+}
 const dqToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); // сутки по Ташкенту
 const dqDays = d => Math.floor(Date.parse(d + 'T00:00:00Z') / 864e5);
-const dqTasks = d => DQ_POOL.map((l, t) => l[(dqDays(d) + t) % l.length]);
 function dqGet() {
   const d = dqToday(); let q = P.dq;
   if (!q || q.d !== d) { const alive = q && q.l && dqDays(d) - dqDays(q.l) <= 1; P.dq = q = { d, p: [0, 0, 0], c: [0, 0, 0], s: alive ? q.s : 0, l: q ? q.l : '' }; savP(); }
   return q;
 }
-function dqEv(type, n) {
+function dqEv(type, n, kind) {
   const q = dqGet(), ts = dqTasks(q.d); let ch = false;
-  ts.forEach((t, i) => { if (t.type === type && !q.c[i] && q.p[i] < t.need) { q.p[i] = Math.min(t.need, q.p[i] + (n || 1)); ch = true; } });
+  ts.forEach((t, i) => { if (t.type === type && (t.kind === undefined || t.kind === kind) && !q.c[i] && q.p[i] < t.need) { q.p[i] = Math.min(t.need, q.p[i] + (n || 1)); ch = true; } });
   if (ch) { savP(); dqTile(); if ($('#md').dataset.k === 'dq') dailyM(); }
 }
 function dqReady() { const q = dqGet(), ts = dqTasks(q.d); return ts.filter((t, i) => !q.c[i] && q.p[i] >= t.need).length; }
@@ -154,7 +157,7 @@ function dailyM() {
   const left = Math.max(0, 864e5 - ((Date.now() + 5 * 3600e3) % 864e5)), hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
   const days = [...Array(7).keys()].map(k => `<i class="${k < cur ? 'on' : ''}${k === cur && !claimed ? ' nx' : ''}">${k + 1}</i>`).join('');
   const cards = ts.map((t, i) => { const pr = Math.min(q.p[i], t.need), ok = pr >= t.need, got = q.c[i];
-    return `<div class="dqc t${i}${got ? ' got' : ''}"><div class="dqh"><span>${DQ_TIER[i]}</span><b><svg viewBox="0 0 32 32"><use href="#coin"/></svg>${DQ_REW[i]}</b></div><div class="dqt">${t.text}</div><div class="dqp"><div class="pb"><div class="bar"><i style="width:${100 * pr / t.need}%"></i></div><small>${pr}/${t.need}</small></div><button class="btn ${got ? 'o' : 'g'}" data-i="${i}" ${got || !ok ? 'disabled' : ''}>${got ? 'Получено' : ok ? 'Забрать' : 'Идёт'}</button></div></div>`; }).join('');
+    return `<div class="dqc t${i}${got ? ' got' : ''}"><div class="dqt"><span>${t.text}</span><b><svg viewBox="0 0 32 32"><use href="#coin"/></svg>${DQ_REW[i]}</b></div><div class="dqp"><div class="pb"><div class="bar"><i style="width:${100 * pr / t.need}%"></i></div><small>${pr}/${t.need}</small></div><button class="btn ${got ? 'o' : 'g'}" data-i="${i}" ${got || !ok ? 'disabled' : ''}>${got ? 'Получено' : ok ? 'Забрать' : 'Идёт'}</button></div></div>`; }).join('');
   const h = `<div class="sheet dq"><h2 class="gold">Ежедневные задания</h2><div class="dqs"><span>Серия дней: <b>${cur}</b></span><div class="dqd">${days}</div><small>За каждый день серии к первой награде добавляется бонус. Сегодня: +${next}</small></div>${cards}<p class="hint" style="text-align:center;margin:10px 0 0">Новые задания через ${hh} ч ${mm} мин</p><button class="btn o" id="dqX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
   if ($('#md').dataset.k === 'dq' && $('#md .modal')) $('#md .modal').innerHTML = h; else openM(h, 'dq');
   $$('#md .dqc button[data-i]').forEach(b => b.onclick = () => dqClaim(+b.dataset.i)); $('#dqX').onclick = closeM;
@@ -575,7 +578,7 @@ function render(v, sweep) {
   const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size; act.classList.toggle('go', !!my);
   // комбо-баннер
   const bn = $('#bn'), cbk = v.phase === 'combo' && v.cb ? v.cb : (v.phase === 'resolve' && t && t.special ? { kind: t.kind, winner: t.winner, multi: false } : null);
-  if (v.phase === 'combo' && v.cb && v.cb.winner === v.me && S.cqR !== v.round) { S.cqR = v.round; dqEv('combo', 1); }
+  if (v.phase === 'combo' && v.cb && v.cb.winner === v.me && S.cqR !== v.round) { S.cqR = v.round; dqEv('combo', 1, v.cb.kind); }
   if (cbk) { bn.hidden = false; bn.innerHTML = `<div><b class="gold">${esc(CNAME[cbk.kind])}!</b><span>${esc(nm(cbk.winner))}${cbk.multi ? ' · старшая комбинация' : ''}</span></div>`; } else bn.hidden = true;
   // оверлеи
   if (v.phase === 'scored') summary(v); else if (v.phase === 'over') finale(v); else if ($('#md').dataset.k === 'sum' || $('#md').dataset.k === 'fin') closeM();

@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   console.log('tasks', ts, a0.tl); if (ts.length !== 3) bad.push('3 tasks');
   const c0 = a0.coins;
   // легкое: play ×need
-  await p.evaluate(() => { __bk.dqEv('play', 5); }); let a = await st(); if (a.q.p[0] < 2) bad.push('easy progress ' + a.q.p); if (!/ждут: 1/.test(a.tl)) bad.push('tile ' + a.tl);
+  await p.evaluate(() => { __bk.dqEv('play', 5); }); let a = await st(); if (a.q.p[0] < 5) bad.push('easy progress ' + a.q.p); if (!/ждут: 1/.test(a.tl)) bad.push('tile ' + a.tl);
   await p.click('#bDaily'); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/claude-0/shots/dq1.png' });
   await p.click('#md .dqc.t0 button'); await p.waitForTimeout(200); a = await st();
   if (a.coins !== c0 + 100 + 25) bad.push('reward ' + (a.coins - c0)); if (a.q.s !== 1) bad.push('streak ' + a.q.s);
