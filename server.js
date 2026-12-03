@@ -68,6 +68,10 @@ const server = http.createServer((req, res) => {
       else if (j.op === 'hide') Acc.hideRecent(user.id, id);
       else if (j.op === 'mylink') out.code = Acc.fcode(user.id);
       else if (j.op === 'befriend') { if (limited(user.id, 'bf', 20, 3600e3)) out.ok = false; else { const f = Acc.befriend(user.id, String(j.code || '')); out.ok = !!f; out.friend = f; } }
+      else if (j.op === 'tbl') {
+        const r = rooms.get(String(j.code || '').toUpperCase()), ids = r ? [r.huid, ...[...r.guests.values()].map(g => g.uid)].filter(x => x && x !== user.id) : [];
+        out.hu = ids.length; out.fr = ids.some(x => Acc.isFriend(user.id, x));
+      }
       else if (j.op === 'invite') {
         const code = String(j.code || '').toUpperCase(), r = rooms.get(code);
         if (!r || !Acc.isFriend(user.id, id) || limited(user.id, 'inv', 20, 3600e3)) out.ok = false;

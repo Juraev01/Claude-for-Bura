@@ -52,7 +52,7 @@ const Acct = {
     if (!this.on()) return null;
     try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code, ...extra }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   },
-  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st }; },
+  body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st, dq: P.dq }; },
   key(b) { return JSON.stringify({ ...b, coins: 0 }); },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
   async sync(keep) {
@@ -64,7 +64,7 @@ const Acct = {
       P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
       if (this.key(this.body()) !== sentKey) { this.later(); return; }
       const q = j.profile; if (!q || this.key(q) === sentKey) return;
-      P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
+      P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; if (q.dq) P.dq = q.dq; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
     } catch (e) { } finally { this.busy = false; }
   }
 };
@@ -114,12 +114,64 @@ function sceneUI() {
   const ids = [[0, 8], [1, 6], [2, 7], [3, 4], [1, 8], [0, 5]];
   fl.forEach((f, i) => { const d = document.createElement('div'); d.className = 'fl'; d.style.cssText = `left:${f[0]}px;top:${f[1]}px;width:56px;height:79px;transform:rotate(${f[2]}deg)`; d.innerHTML = Art.card(ids[i][0], ids[i][1]); sc.appendChild(d); });
 }
+// ---------- ежедневные задания ----------
+// type: play — сыграть партии; friend — онлайн-партия с другом; combo — особая комбинация; winreal — победа над живыми игроками
+const DQ_POOL = [
+  [{ id: 'e1', type: 'play', need: 2, text: 'Сыграть 2 партии' }, { id: 'e2', type: 'play', need: 3, text: 'Сыграть 3 партии' }],
+  [{ id: 'm1', type: 'friend', need: 1, text: 'Сыграть онлайн с другом' }, { id: 'm2', type: 'combo', need: 1, text: 'Собрать особую комбинацию' }],
+  [{ id: 'h1', type: 'winreal', need: 2, text: 'Выиграть 2 партии у живых игроков' }, { id: 'h2', type: 'combo', need: 3, text: 'Собрать 3 особые комбинации' }]
+];
+const DQ_TIER = ['Лёгкое', 'Среднее', 'Сложное'], DQ_REW = [100, 200, 400], DQ_STREAK = 25;
+const dqToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); // сутки по Ташкенту
+const dqDays = d => Math.floor(Date.parse(d + 'T00:00:00Z') / 864e5);
+const dqTasks = d => DQ_POOL.map((l, t) => l[(dqDays(d) + t) % l.length]);
+function dqGet() {
+  const d = dqToday(); let q = P.dq;
+  if (!q || q.d !== d) { const alive = q && q.l && dqDays(d) - dqDays(q.l) <= 1; P.dq = q = { d, p: [0, 0, 0], c: [0, 0, 0], s: alive ? q.s : 0, l: q ? q.l : '' }; savP(); }
+  return q;
+}
+function dqEv(type, n) {
+  const q = dqGet(), ts = dqTasks(q.d); let ch = false;
+  ts.forEach((t, i) => { if (t.type === type && !q.c[i] && q.p[i] < t.need) { q.p[i] = Math.min(t.need, q.p[i] + (n || 1)); ch = true; } });
+  if (ch) { savP(); dqTile(); if ($('#md').dataset.k === 'dq') dailyM(); }
+}
+function dqReady() { const q = dqGet(), ts = dqTasks(q.d); return ts.filter((t, i) => !q.c[i] && q.p[i] >= t.need).length; }
+function dqTile() {
+  const b = $('#bDaily small'); if (!b) return; const q = dqGet(), done = q.c.filter(Boolean).length, rd = dqReady();
+  b.textContent = rd ? `Награды ждут: ${rd}` : `Выполнено ${done} из 3`; $('#bDaily').classList.toggle('rdy', rd > 0);
+}
+function dqClaim(i) {
+  const q = dqGet(), t = dqTasks(q.d)[i]; if (q.c[i] || q.p[i] < t.need) return;
+  let r = DQ_REW[i], extra = 0;
+  if (q.l !== q.d) { q.s = (q.l && dqDays(q.d) - dqDays(q.l) === 1) ? q.s + 1 : 1; q.l = q.d; extra = DQ_STREAK * Math.min(q.s, 7); }
+  q.c[i] = 1; const all = q.c.every(Boolean), sum = r + extra;
+  P.coins += sum; if (Acct.on()) P.pend = (P.pend || 0) + sum; savP();
+  const ce = $('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
+  toast(`+${sum} монет${extra ? ' (серия: +' + extra + ')' : ''}`); dqTile(); dailyM();
+}
+function dailyM() {
+  const q = dqGet(), ts = dqTasks(q.d), cur = q.s, claimed = q.l === q.d, next = DQ_STREAK * Math.min(claimed ? cur : cur + 1, 7);
+  const left = Math.max(0, 864e5 - ((Date.now() + 5 * 3600e3) % 864e5)), hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
+  const days = [...Array(7).keys()].map(k => `<i class="${k < cur ? 'on' : ''}${k === cur && !claimed ? ' nx' : ''}">${k + 1}</i>`).join('');
+  const cards = ts.map((t, i) => { const pr = Math.min(q.p[i], t.need), ok = pr >= t.need, got = q.c[i];
+    return `<div class="dqc t${i}${got ? ' got' : ''}"><div class="dqh"><span>${DQ_TIER[i]}</span><b><svg viewBox="0 0 32 32"><use href="#coin"/></svg>${DQ_REW[i]}</b></div><div class="dqt">${t.text}</div><div class="dqp"><div class="pb"><div class="bar"><i style="width:${100 * pr / t.need}%"></i></div><small>${pr}/${t.need}</small></div><button class="btn ${got ? 'o' : 'g'}" data-i="${i}" ${got || !ok ? 'disabled' : ''}>${got ? 'Получено' : ok ? 'Забрать' : 'Идёт'}</button></div></div>`; }).join('');
+  const h = `<div class="sheet dq"><h2 class="gold">Ежедневные задания</h2><div class="dqs"><span>Серия дней: <b>${cur}</b></span><div class="dqd">${days}</div><small>За каждый день серии к первой награде добавляется бонус. Сегодня: +${next}</small></div>${cards}<p class="hint" style="text-align:center;margin:10px 0 0">Новые задания через ${hh} ч ${mm} мин</p><button class="btn o" id="dqX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
+  if ($('#md').dataset.k === 'dq' && $('#md .modal')) $('#md .modal').innerHTML = h; else openM(h, 'dq');
+  $$('#md .dqc button[data-i]').forEach(b => b.onclick = () => dqClaim(+b.dataset.i)); $('#dqX').onclick = closeM;
+}
+const humanN = () => (S.seats || []).filter(o => o && (o.kind === 'me' || o.kind === 'peer' || o.kind === 'human')).length;
+function dqGame(won) {
+  dqEv('play', 1); const real = (S.role === 'host' || S.role === 'guest') && humanN() >= 2;
+  if (!real) return;
+  if (won) dqEv('winreal', 1);
+  if (Acct.on() && S.code) Acct.social('tbl', null, S.code).then(r => { if (r && r.fr) dqEv('friend', 1); });
+}
 function homeUI() {
   sceneUI();
   $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
   $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${wins() * 25}`;
-  $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
+  $('#coinN').textContent = P.coins.toLocaleString('ru-RU'); dqTile();
   $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
 async function tgInvite() {
@@ -452,7 +504,7 @@ function gotView(v) {
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
   render(v, sweep);
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; S.reward = stk ? [0, won ? 60 : 20] : won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (stk && S.role === 'host') sendFin(); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; S.reward = stk ? [0, won ? 60 : 20] : won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (stk && S.role === 'host') sendFin(); dqGame(won); }
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -523,6 +575,7 @@ function render(v, sweep) {
   const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size; act.classList.toggle('go', !!my);
   // комбо-баннер
   const bn = $('#bn'), cbk = v.phase === 'combo' && v.cb ? v.cb : (v.phase === 'resolve' && t && t.special ? { kind: t.kind, winner: t.winner, multi: false } : null);
+  if (v.phase === 'combo' && v.cb && v.cb.winner === v.me && S.cqR !== v.round) { S.cqR = v.round; dqEv('combo', 1); }
   if (cbk) { bn.hidden = false; bn.innerHTML = `<div><b class="gold">${esc(CNAME[cbk.kind])}!</b><span>${esc(nm(cbk.winner))}${cbk.multi ? ' · старшая комбинация' : ''}</span></div>`; } else bn.hidden = true;
   // оверлеи
   if (v.phase === 'scored') summary(v); else if (v.phase === 'over') finale(v); else if ($('#md').dataset.k === 'sum' || $('#md').dataset.k === 'fin') closeM();
@@ -690,7 +743,8 @@ function surrenderM() {
 }
 $('#sur').onclick = surrenderM;
 $('#meBtn').onclick = profileM;
-['#bTour', '#bShop', '#bDaily', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
+$('#bDaily').onclick = dailyM;
+['#bTour', '#bShop', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
 $('#bInv').onclick = () => tgInvite(); $('#lbFr').onclick = () => friendsM();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
 $$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
@@ -716,7 +770,8 @@ function route() {
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.check(); });
 addEventListener('pageshow', () => Net.check()); addEventListener('online', () => Net.check()); addEventListener('focus', () => Net.check());
+dqGet(); // задания на сегодня создаём до первой синхронизации
 Acct.ready = Acct.sync(); fit(); route(); homeUI();
 document.addEventListener('contextmenu', e => e.preventDefault());
-window.__bk = { get S() { return S; }, startLocal };
+window.__bk = { get S() { return S; }, get P() { return P; }, startLocal, dqEv, dailyM, dqTasks, dqGet };
 })();

@@ -32,5 +32,7 @@ const BASE = 'http://localhost:3118';
   const ca = await a.evaluate(() => __bk.P ? __bk.P.coins : null);
   const post = async d => (await (await fetch(BASE + '/api/profile', { method: 'POST', body: JSON.stringify({ initData: d, profile: null, rev: 0 }) })).json()).profile.coins;
   const s = (await post(mk(1, 'Алишер'))) + (await post(mk(2, 'Бекзод'))); if (s !== 2000) bad.push('coins not conserved ' + s);
+  // ежедневные задания: партия засчитана обоим, победа над живым — победителю (задания дня зависят от даты, считаем по типам)
+  for (const [pg, nm] of [[a, 'a'], [g, 'g']]) { const r = await pg.evaluate(() => { const q = __bk.dqGet(); return __bk.dqTasks(q.d).map((t, i) => [t.type, q.p[i]]); }); const pl = r.find(x => x[0] === 'play'); if (pl && pl[1] < 1) bad.push('dq play ' + nm); console.log('dq', nm, JSON.stringify(r)); }
   console.log('PROBLEMS', bad); await b.close(); srv.kill(); process.exit(0);
 })();

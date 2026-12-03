@@ -24,11 +24,17 @@ function cleanProfile(p) {
   p = p || {}; const st = {};
   for (const m of ['duel', 'ffa', 'trio', 'teams']) { const s = p.st && p.st[m]; if (s) st[m] = { g: num(s.g, 0), w: Math.min(num(s.w, 0), num(s.g, 0)) }; }
   const ava = typeof p.ava === 'string' && p.ava.length <= 20000 ? p.ava : 'g:0';
-  return { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st };
+  const out = { name: String(p.name || 'Игрок').slice(0, 24), ava, coins: num(p.coins, 1000), xp: num(p.xp, 0), st };
+  const q = p.dq; if (q && typeof q.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(q.d)) {
+    const a3 = (x, f) => [0, 1, 2].map(i => f(Array.isArray(x) ? x[i] : 0));
+    out.dq = { d: q.d, p: a3(q.p, v => Math.min(99, num(v, 0))), c: a3(q.c, v => (v ? 1 : 0)), s: Math.min(999, num(q.s, 0)), l: /^\d{4}-\d\d-\d\d$/.test(q.l || '') ? q.l : '' };
+  }
+  return out;
 }
 // Слияние при расхождении: прогресс никогда не теряется (берём максимум), имя и аватар — с сервера.
 function merge(srv, cli) {
   const out = { name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
+  const dq = [srv.dq, cli.dq].filter(Boolean).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b.c.reduce((x, y) => x + y, 0) + b.s) - (a.c.reduce((x, y) => x + y, 0) + a.s)))[0]; if (dq) out.dq = dq;
   for (const m of new Set([...Object.keys(srv.st), ...Object.keys(cli.st)])) {
     const a = srv.st[m] || { g: 0, w: 0 }, b = cli.st[m] || { g: 0, w: 0 };
     out.st[m] = { g: Math.max(a.g, b.g), w: Math.max(a.w, b.w) };
