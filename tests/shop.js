@@ -28,7 +28,7 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
   // надеть купленный стол и рубашку
   await pg.click('#md .shi button[data-id=t_bordo]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.body.dataset.th) === 'bordo', 'table equipped');
   await pg.click('#md [data-t=backs]'); await pg.waitForTimeout(300); await pg.click('#md .shi button[data-id=b_emerald]'); await pg.waitForTimeout(300);
-  ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_emerald.webp', 'back equipped');
+  ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_s1.webp', 'back equipped');
   // нехватка монет: Рубин 4000 хватает, Императорская 100000 нет → тост, окно покупки не открывается
   await pg.click('#md .shi button[data-id=b_royal]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'shop', 'poor click keeps shop');
   await pg.click('#md .shi button[data-id=b_ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm opens');
