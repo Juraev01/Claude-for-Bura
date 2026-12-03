@@ -69,15 +69,28 @@ module.exports = function (dir) {
     removeFriend(uid, id) { const a = ensure(uid); if (!a) return; a.friends = a.friends.filter(x => x !== id); save(); },
     hideRecent(uid, id) { const a = ensure(uid); if (!a) return; a.recent = a.recent.filter(r => r.id !== id); save(); },
     isFriend(uid, id) { const a = ensure(uid); return !!(a && a.friends.includes(id)); },
+    // личная ссылка «добавь меня в друзья»: непрозрачный код, а не Telegram-ID
+    fcode(uid) { const a = ensure(uid); if (!a) return null; if (!a.fc) { a.fc = crypto.randomBytes(6).toString('hex'); save(); } return a.fc; },
+    befriend(uid, code) {
+      const a = ensure(uid); if (!a || typeof code !== 'string' || !/^[a-f0-9]{12}$/.test(code)) return null;
+      const oid = Object.keys(db).find(k => db[k].fc === code); if (!oid || oid === uid) return null;
+      const b = ensure(oid); if (a.friends.length >= 100 || b.friends.length >= 100) return null;
+      if (!a.friends.includes(oid)) a.friends.push(oid); if (!b.friends.includes(uid)) b.friends.push(uid);
+      a.recent = a.recent.filter(r => r.id !== oid); b.recent = b.recent.filter(r => r.id !== uid); save(); return info(oid);
+    },
     info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
-    sync(user, profile, rev) {
+    coins: id => (db[id] ? db[id].profile.coins : null),
+    addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
+    sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = Math.min(cli.coins, 20000); a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
       a.seen = now;
-      if (profile && Number(rev) === a.rev) { a.profile = cli; a.rev++; }
-      else if (profile) { a.profile = merge(a.profile, cli); a.rev++; }
+      // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
+      const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
+      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins }; a.rev++; }
+      else if (profile) { a.profile = { ...merge(a.profile, cli), coins }; a.rev++; }
       save(); return { profile: a.profile, rev: a.rev };
     }
   };

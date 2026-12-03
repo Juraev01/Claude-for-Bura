@@ -384,6 +384,15 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 .fr .fn{flex:1;min-width:0}.fr .fn b{display:block;font:700 15px 'Playfair Display',var(--serif);color:#f3ead2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fr .fn small{color:#cdb97f;font-size:11px}
 .fr .fb{height:32px;padding:0 10px;border-radius:10px;font:700 12px var(--sans);color:#3a2506;background:linear-gradient(180deg,#f6dc8a,#c9a24a);box-shadow:inset 0 0 0 1px #8a6420}.fr .fb:disabled{opacity:.5}
 .fr .fx{width:24px;height:34px;color:#cdb97f;font-size:14px}
+.cfg{margin:6px 0 12px;padding:10px 12px;border-radius:14px;background:rgba(4,10,20,.55);box-shadow:inset 0 0 0 1px rgba(201,161,74,.35)}
+.cr2+.cr2{margin-top:10px}.cr2 label{display:block;font:600 11.5px var(--sans);color:#cdb97f;margin-bottom:5px;letter-spacing:.02em}
+.chips{display:flex;gap:6px}.chips button{flex:1;min-height:34px;padding:0 6px;border-radius:10px;font:700 12px var(--sans);color:#e9dfc6;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(201,161,74,.28)}
+.chips button b{display:block;font-weight:700}.chips button small{display:block;font-size:10px;font-weight:600;opacity:.75;margin-top:1px}.chips button{line-height:1.15}
+.chips button.on{color:#3a2506;background:linear-gradient(180deg,#f6dc8a,#c9a24a);box-shadow:inset 0 0 0 1px #8a6420}.chips button:disabled{opacity:1}.chips button:disabled:not(.on){opacity:.55}
+.pn .rg{position:relative}.pn .ck{position:absolute;right:-12px;top:-5px;z-index:3;font:700 10.5px/1 var(--sans);font-style:normal;font-variant-numeric:tabular-nums;color:#e9dfc6;padding:3px 6px;border-radius:9px;background:rgba(6,14,28,.88);box-shadow:inset 0 0 0 1px rgba(201,161,74,.5)}
+.pn .ck.run{color:#3a2506;background:linear-gradient(180deg,#f6dc8a,#c9a24a)}.pn .ck.low{color:#fff;background:#b42a38;box-shadow:inset 0 0 0 1px #ffb0b0;animation:ckp .8s infinite}
+@keyframes ckp{50%{filter:brightness(1.35)}}
+#inf .stk{font-variant-numeric:lining-nums;position:absolute;left:calc(100% + 20px);top:52px;width:42px;padding:3px 0 4px;text-align:center;font:700 13px/1.05 'Playfair Display',var(--serif);font-style:normal;color:#f6dc8a;border-radius:9px;background:rgba(6,14,28,.82);box-shadow:inset 0 0 0 1px rgba(201,161,74,.55)}#inf .stk small{display:block;font:600 7.5px/1.3 var(--sans);color:#cdb97f;letter-spacing:.03em}
 /* v11 шрифт итогов */
 .srn{font:700 14px 'Playfair Display',var(--serif);letter-spacing:.01em;padding-top:6px}
 .src i{font:500 11px var(--sans);letter-spacing:.06em;color:#cdb97f}
@@ -441,17 +450,18 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 <!-- ПРИГЛАШЕНИЕ -->
 <section class="scr" id="join" hidden><div class="wrap" style="text-align:center;padding-top:70px">
  <h1 class="gold" style="font:700 46px var(--serif);margin:0">Бур-козёл</h1>
- <p style="color:var(--mut)">Вас приглашают в комнату</p><div class="code gold" id="jc"></div>
+ <p style="color:var(--mut)">Не удалось сесть за стол</p><div class="code gold" id="jc" hidden></div>
  <p id="jm" style="color:var(--gold2);min-height:22px"></p>
- <button class="btn g" id="jgo" style="width:100%;margin:8px 0">Войти в игру</button>
+ <button class="btn g" id="jgo" style="width:100%;margin:8px 0">Попробовать снова</button>
  <button class="btn o" id="jmenu" style="width:100%">В меню</button>
 </div></section>
 
 <!-- ЛОББИ -->
 <section class="scr" id="lobby" hidden><div class="wrap">
  <div style="text-align:center;margin-top:10px;font:700 26px var(--serif)" class="gold" id="lbM"></div>
- <div class="code gold" id="lbC"></div>
- <button class="btn g" id="lbShare" style="width:100%">Пригласить друзей</button><button class="btn o" id="lbFr" style="width:100%;margin-top:8px" hidden>Позвать из списка друзей</button>
+  <button class="btn g" id="lbFr" style="width:100%" hidden>Позвать друга</button><button class="btn o" id="lbShare" style="width:100%;margin-top:8px">Отправить ссылку</button>
+ <div id="lbC" hidden></div>
+ <div class="cfg" id="lbCfg"></div>
  <div class="seats" id="lbS"></div>
  <p class="hint" id="lbH" style="margin:0 0 14px"></p>
  <button class="btn g" id="lbGo" style="width:100%;margin-bottom:10px">Начать игру</button>

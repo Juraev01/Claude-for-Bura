@@ -27,12 +27,12 @@ const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3112', 
   const acc = require('../accounts')(DIR), u = { id: '7' };
   let r = acc.sync(u, { name: 'Мише', ava: 'g:2', coins: 1500, xp: 120, st: { duel: { g: 3, w: 2 } } }, 0);
   ok(r.created && r.rev === 1 && r.profile.coins === 1500, 'create from local');
-  r = acc.sync(u, { name: 'Мише', ava: 'g:2', coins: 1700, xp: 150, st: { duel: { g: 4, w: 3 } } }, 1);
+  r = acc.sync(u, { name: 'Мише', ava: 'g:2', coins: 1700, xp: 150, st: { duel: { g: 4, w: 3 } } }, 1, 200);
   ok(r.rev === 2 && r.profile.coins === 1700, 'normal update');
   r = acc.sync(u, { name: 'Новое', ava: 'g:0', coins: 1000, xp: 0, st: {} }, 0);
   ok(r.profile.name === 'Мише' && r.profile.coins === 1700 && r.profile.st.duel.g === 4, 'new device merges, never loses progress');
   r = acc.sync(u, { name: 'x', coins: -5, xp: 'bad', st: { duel: { g: 1, w: 99 } } }, r.rev);
-  ok(r.profile.coins === 1000 && r.profile.st.duel.w <= r.profile.st.duel.g, 'garbage sanitised');
+  ok(r.profile.coins === 1700 && r.profile.st.duel.w <= r.profile.st.duel.g, 'garbage sanitised');
   acc.flush(); ok(require('../accounts')(DIR).count() >= 1, 'persisted');
   console.log('PROBLEMS', bad); process.exit(bad.length ? 1 : 0);
 })();

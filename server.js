@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => {
     return body(req, res, j => {
       const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
       if (!user) { res.writeHead(401); return res.end('auth'); }
-      const r = Acc.sync(user, j.profile, j.rev);
+      const r = Acc.sync(user, j.profile, j.rev, j.earn);
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
     }, 30000);
   }
@@ -66,6 +66,8 @@ const server = http.createServer((req, res) => {
       if (j.op === 'add') out.ok = Acc.addFriend(user.id, id);
       else if (j.op === 'remove') Acc.removeFriend(user.id, id);
       else if (j.op === 'hide') Acc.hideRecent(user.id, id);
+      else if (j.op === 'mylink') out.code = Acc.fcode(user.id);
+      else if (j.op === 'befriend') { if (limited(user.id, 'bf', 20, 3600e3)) out.ok = false; else { const f = Acc.befriend(user.id, String(j.code || '')); out.ok = !!f; out.friend = f; } }
       else if (j.op === 'invite') {
         const code = String(j.code || '').toUpperCase(), r = rooms.get(code);
         if (!r || !Acc.isFriend(user.id, id) || limited(user.id, 'inv', 20, 3600e3)) out.ok = false;
@@ -127,15 +129,40 @@ const code = () => { let c; do { c = Array.from({ length: 5 }, () => CH[crypto.r
 const send = (ws, o) => { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 
+// ---- ставки в виртуальных монетах: монеты ведёт сервер ----
+const STAKES = [0, 50, 100, 500, 1000];
+function refund(r) { if (r.pot > 0 && !r.settled) { for (const m of r.stakers) { const c = Acc.addCoins(m.uid, r.stake); notify(r, m, { t: 'bal', coins: c }); } } r.pot = 0; r.settled = true; }
+function notify(r, m, msg) { const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, msg); }
+function escrow(r) {
+  refund(r);
+  const stake = r.stake || 0; if (!stake) return { ok: true, pot: 0 };
+  const mem = [{ pid: 'h', uid: r.huid }, ...[...r.guests].filter(([, g]) => g.ws && g.ws.readyState === 1).map(([id, g]) => ({ pid: id, uid: g.uid }))];
+  const bad = mem.filter(m => !m.uid || !Acc.exists(m.uid));
+  if (bad.length) return { ok: false, why: 'auth', who: bad.map(m => m.pid) };
+  const poor = mem.filter(m => Acc.coins(m.uid) < stake);
+  if (poor.length) return { ok: false, why: 'coins', who: poor.map(m => m.pid) };
+  for (const m of mem) { const c = Acc.addCoins(m.uid, -stake); notify(r, m, { t: 'bal', coins: c }); }
+  r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; return { ok: true, pot: r.pot };
+}
+function settle(r, winners) {
+  if (!r.pot || r.settled) return; r.settled = true;
+  const live = r.stakers.filter(m => !m.gone), win = live.filter(m => winners.includes(m.pid));
+  const pay = win.length ? win : live; // победили только боты или ушедшие: банк делят оставшиеся игроки
+  const share = pay.length ? Math.floor(r.pot / pay.length) : 0, rest = pay.length ? r.pot - share * pay.length : 0;
+  pay.forEach((m, i) => { m.won = share + (i === 0 ? rest : 0); });
+  for (const m of r.stakers) { const won = m.won || 0; const c = won ? Acc.addCoins(m.uid, won) : Acc.coins(m.uid); notify(r, m, { t: 'settled', net: won - r.stake, coins: c, stake: r.stake }); }
+  r.pot = 0;
+}
 function closeRoom(c, why) {
   const r = rooms.get(c); if (!r) return;
-  clearTimeout(r.ht);
+  clearTimeout(r.ht); refund(r);
   for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
   rooms.delete(c);
 }
 function dropGuest(r, id, gone) {
   const g = r.guests.get(id); if (!g) return;
   clearTimeout(g.t); r.guests.delete(id);
+  const sm = r.stakers && r.stakers.find(m => m.pid === id); if (sm && !r.settled) sm.gone = true;
   send(r.host.ws, { t: 'peer', id, on: false, gone: true });
 }
 
@@ -165,7 +192,7 @@ wss.on('connection', (ws, req) => {
       }
       if (rooms.size > 500) return send(ws, { t: 'err', e: 'busy' });
       const c = code(), token = rnd(12);
-      rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null });
+      rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null, stake: STAKES.includes(j.stake) ? j.stake : 0, pot: 0, settled: true, stakers: [] });
       rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
     }
     if (j.t === 'join' && !role) {
@@ -173,6 +200,7 @@ wss.on('connection', (ws, req) => {
       if (!r) return send(ws, { t: 'err', e: 'noroom' });
       let id = null;
       if (j.token) for (const [i, g] of r.guests) if (g.token === j.token) id = i;
+      if (!id && r.stake) { if (!uid) return send(ws, { t: 'err', e: 'auth' }); if (!(Acc.coins(uid) >= r.stake)) return send(ws, { t: 'err', e: 'coins', stake: r.stake }); }
       if (id) { const g = r.guests.get(id); clearTimeout(g.t); if (g.ws && g.ws !== ws) try { g.ws.close(); } catch (e) {} g.ws = ws; }
       else {
         if (r.locked) return send(ws, { t: 'err', e: 'locked' });
@@ -195,6 +223,9 @@ wss.on('connection', (ws, req) => {
     if (j.t === 'to') { const g = r.guests.get(j.id); if (g) send(g.ws, { t: 'm', m: j.m }); return; }
     if (j.t === 'all') { for (const g of r.guests.values()) send(g.ws, { t: 'm', m: j.m }); return; }
     if (j.t === 'lock') { r.locked = !!j.v; return; }
+    if (j.t === 'cfg') { if (!r.locked && STAKES.includes(j.stake)) r.stake = j.stake; return; }
+    if (j.t === 'escrow') { const e = escrow(r); return send(ws, { t: 'escrow', ...e, who: e.who }); }
+    if (j.t === 'fin') { if (Array.isArray(j.winners)) settle(r, j.winners.filter(x => typeof x === 'string').slice(0, 4)); return; }
     if (j.t === 'kick') { const g = r.guests.get(j.id); if (g) { send(g.ws, { t: 'closed', why: 'kick' }); dropGuest(r, j.id); } return; }
     if (j.t === 'close') return closeRoom(rc, 'host');
   });

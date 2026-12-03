@@ -156,6 +156,13 @@
       this.sum = { ents, P, add, mult, egg, burnt, out, pen: this.pen.slice(), k };
       this.phase = 'scored';
     }
+    // время хода вышло: игрок (или его команда) проигрывает партию целиком
+    forfeit(seat) {
+      if (this.phase === 'over') return false;
+      const teams = this.mode === 'teams', al = this.order(0), losers = teams ? this.seatsOf(seat % 2) : [seat];
+      this.over = { losers, winners: al.filter(s => !losers.includes(s)), why: 'time' };
+      this.trick = null; this.cb = null; this.phase = 'over'; return true;
+    }
     nextRound() {
       if (this.phase !== 'scored') return false;
       if (this.over) { this.phase = 'over'; return true; }
