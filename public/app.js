@@ -44,7 +44,11 @@ const savP = () => { ls.set('bk_pf', P); Acct.later(); }, savS = () => ls.set('b
 // аккаунт на сервере: вход по подписи Telegram, прогресс переезжает между устройствами
 const Acct = {
   t: null, busy: false,
-  on() { return !!(TG && TG.initData); },
+  on() { return !!(TG && TG.initData); }, init() { return this.on() ? TG.initData : undefined; },
+  async social(op, id, code) {
+    if (!this.on()) return null;
+    try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  },
   body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st }; },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
   async sync(keep) {
@@ -228,7 +232,7 @@ function startHostNet(mode) {
   newSession('host', mode);
   S.seats = [meOcc()]; for (let i = 1; i < S.n; i++) S.seats.push({ kind: 'empty', name: 'Свободно', ava: '' });
   S.sel2 = -1; scr('lobby'); lobbyUI();
-  Net.open(() => { const r = ss.get('bk_room'); return r && r.role === 'h' ? { t: 'create', code: r.code, token: r.token } : { t: 'create' }; }, hostMsg);
+  Net.open(() => { const r = ss.get('bk_room'); return r && r.role === 'h' ? { t: 'create', code: r.code, token: r.token, initData: Acct.init() } : { t: 'create', initData: Acct.init() }; }, hostMsg);
 }
 function hostMsg(j) {
   if (!S || S.role !== 'host') return;
@@ -286,7 +290,7 @@ function startGuest(code) {
   newSession('guest', 'duel'); S.code = code; S.n = 2;
   scr('lobby'); $('#lbC').textContent = code; $('#lbM').textContent = 'Подключение…'; $('#lbS').innerHTML = ''; $('#lbGo').hidden = true; $('#lbShare').hidden = true; $('#lbH').textContent = '';
   let tok = prev && prev.role === 'g' && prev.code === code ? prev.token : undefined;
-  Net.open(() => { const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === code) tok = r.token; return { t: 'join', code, token: tok }; }, guestMsg);
+  Net.open(() => { const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === code) tok = r.token; return { t: 'join', code, token: tok, initData: Acct.init() }; }, guestMsg);
 }
 function guestMsg(j) {
   if (!S || S.role !== 'guest') return;
@@ -462,6 +466,7 @@ function finale(v) {
     `<p style="color:var(--gold2);margin:0 0 10px">+${S.reward ? S.reward[0] : 0} монет · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<p class="hint">Хозяин комнаты может начать новую игру</p>' : '<button class="btn g" id="again" style="width:100%;margin-bottom:10px">Играть ещё</button>') + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) a.onclick = () => { closeM(); newGame(); sendGo(); pushAll(); };
   $('#tomenu').onclick = leave;
+  if (S.code && Acct.on()) { const h = document.createElement('button'); h.className = 'btn o'; h.style.cssText = 'width:100%;margin-top:10px'; h.textContent = 'Игроки за столом: в друзья'; h.onclick = () => friendsM('recent'); $('#tomenu').after(h); }
 }
 function leave() {
   if (S && S.role === 'guest') Net.send({ t: 'leave' }); if (S && S.role === 'host') Net.send({ t: 'close' });
@@ -509,6 +514,36 @@ function modeM(kind) {
   $$('#md .mrow').forEach(b => b.onclick = () => { const m = b.dataset.m; closeM(); net ? startHostNet(m) : startLocal(m); });
   if (net) $('#cgo').onclick = () => { const c = $('#cin').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,8}$/.test(c)) { closeM(); location.hash = '#r=' + c; route(); } else toast('Введите код из 5 символов'); };
 }
+
+// ---------- друзья ----------
+async function friendsM(tab, data) {
+  tab = tab || 'friends';
+  if (!Acct.on()) { openM('<div class="sheet"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center">Список друзей работает в Telegram: игроков знаем по их аккаунту.</p><button class="btn g" id="frNet" style="width:100%;margin-top:12px">Игра с друзьями</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>', 'fr'); $('#frNet').onclick = () => modeM('net'); $('#frX').onclick = closeM; return; }
+  const draw = d => {
+    const list = tab === 'friends' ? d.friends : d.recent;
+    const rows = list.map(u => `<div class="fr"><div class="fa">${avH(u.ava)}</div><div class="fn"><b>${esc(cleanName(u.name))}</b><small>уровень ${u.lv}</small></div>` +
+      (tab === 'friends' ? `<button class="fb" data-op="invite" data-id="${u.id}">Позвать</button><button class="fx" data-op="remove" data-id="${u.id}" aria-label="Удалить">✕</button>` : `<button class="fb" data-op="add" data-id="${u.id}">В друзья</button><button class="fx" data-op="hide" data-id="${u.id}" aria-label="Скрыть">✕</button>`) + '</div>').join('');
+    const empty = tab === 'friends' ? 'Пока никого. Сыграйте онлайн за одним столом: игроки появятся во вкладке «Недавние», оттуда их можно добавить.' : 'Здесь появятся игроки, с которыми вы сядете за один стол онлайн.';
+    openM(`<div class="sheet frs"><h2 class="gold">Друзья</h2><div class="tabs2"><button data-t="friends" class="${tab === 'friends' ? 'on' : ''}">Друзья${d.friends.length ? ' · ' + d.friends.length : ''}</button><button data-t="recent" class="${tab === 'recent' ? 'on' : ''}">Недавние${d.recent.length ? ' · ' + d.recent.length : ''}</button></div><div class="frl">${rows || `<p class="hint" style="text-align:center;margin:18px 6px">${empty}</p>`}</div><button class="btn g" id="frNet" style="width:100%;margin-top:12px">Создать комнату</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>`, 'fr');
+    $$('#md .tabs2 button').forEach(b => b.onclick = () => friendsM(b.dataset.t, d));
+    $('#frNet').onclick = () => modeM('net'); $('#frX').onclick = closeM;
+    $$('#md .fr button[data-op]').forEach(b => b.onclick = async () => {
+      const op = b.dataset.op, id = b.dataset.id; b.disabled = true;
+      if (op === 'invite') {
+        if (!(S && S.code && S.role === 'host')) { toast('Сначала создайте комнату'); b.disabled = false; return modeM('net'); }
+        const r = await Acct.social('invite', id, S.code); toast(r && r.ok ? 'Приглашение отправлено' : 'Не удалось отправить'); b.disabled = false; if (r) friendsM(tab, r); return;
+      }
+      const r = await Acct.social(op, id); if (!r) { toast('Нет связи с сервером'); b.disabled = false; return; }
+      if (op === 'add') toast(r.ok ? 'Добавлен в друзья' : 'Не удалось добавить');
+      friendsM(tab, r);
+    });
+  };
+  if (data) return draw(data);
+  openM('<div class="sheet frs"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center;margin:24px 0">Загрузка…</p></div>', 'fr');
+  const d = await Acct.social('list'); if ($('#md').dataset.k !== 'fr') return;
+  if (!d) { openM('<div class="sheet"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center">Не удалось загрузить список. Проверьте связь и попробуйте ещё раз.</p><button class="btn o" id="frX" style="width:100%;margin-top:12px">Закрыть</button></div>', 'fr'); $('#frX').onclick = closeM; return; }
+  draw(d);
+}
 function rulesM() {
   const pc = [[0, 8, 11], [0, 7, 10], [0, 6, 4], [0, 5, 3], [0, 4, 2]];
   openM(`<div class="sheet ru"><h2 class="gold">Правила</h2>
@@ -524,9 +559,9 @@ function rulesM() {
 // ---------- запуск ----------
 $('#meBtn').onclick = profileM;
 ['#bTour', '#bShop', '#bDaily', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
-$('#bInv').onclick = () => tgInvite();
-$('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
-$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') modeM('net'); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
+$('#bInv').onclick = () => tgInvite(); $('#lbFr').hidden = !Acct.on(); $('#lbFr').onclick = () => friendsM();
+$('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
+$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };

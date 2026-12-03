@@ -43,8 +43,33 @@ module.exports = function (dir) {
     timer = null; try { const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(db)); fs.renameSync(t, file); } catch (e) { }
   }
   const save = () => { if (!timer) { timer = setTimeout(flush, 1500); timer.unref && timer.unref(); } };
+  const info = id => { const a = db[id]; if (!a) return null; const av = a.profile.ava; return { id, name: a.profile.name, ava: /^g:\d{1,2}$/.test(av) ? av : 'g:0', lv: 1 + Math.floor(a.profile.xp / 100), seen: a.seen }; };
+  const ensure = id => { const a = db[id]; if (a) { a.friends = a.friends || []; a.recent = a.recent || []; } return a; };
   return {
     flush, count: () => Object.keys(db).length,
+    // встретились за одним столом: запоминаем в «Недавних»
+    meet(x, y) {
+      if (x === y) return; let ch = false;
+      for (const [me, o] of [[x, y], [y, x]]) {
+        const a = ensure(me); if (!a || !db[o]) continue;
+        a.recent = a.recent.filter(r => r.id !== o); a.recent.unshift({ id: o, ts: Date.now() }); a.recent.length = Math.min(a.recent.length, 30); ch = true;
+      }
+      if (ch) save();
+    },
+    social(uid) {
+      const a = ensure(uid); if (!a) return { friends: [], recent: [] };
+      const fs_ = new Set(a.friends);
+      return { friends: a.friends.map(info).filter(Boolean), recent: a.recent.filter(r => !fs_.has(r.id)).map(r => ({ ...info(r.id), ts: r.ts })).filter(r => r.id) };
+    },
+    addFriend(uid, id) {
+      const a = ensure(uid); if (!a || !db[id] || id === uid) return false;
+      if (!a.recent.some(r => r.id === id) && !a.friends.includes(id)) return false; // только тех, кого встречал
+      if (!a.friends.includes(id)) { if (a.friends.length >= 100) return false; a.friends.push(id); save(); } return true;
+    },
+    removeFriend(uid, id) { const a = ensure(uid); if (!a) return; a.friends = a.friends.filter(x => x !== id); save(); },
+    hideRecent(uid, id) { const a = ensure(uid); if (!a) return; a.recent = a.recent.filter(r => r.id !== id); save(); },
+    isFriend(uid, id) { const a = ensure(uid); return !!(a && a.friends.includes(id)); },
+    info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
     sync(user, profile, rev) {
       const cli = cleanProfile(profile), now = Date.now();
