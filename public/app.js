@@ -94,6 +94,48 @@ function lookApply() {
   const L = ST.lk !== false && S.look ? S.look : null, tb = L && Shop.get(L.th), bk = L && Shop.get(L.bk);
   applyTh(tb && tb.th || 'emerald', true); Art.setBack(bk ? bk.img : 'cards/back.webp');
 }
+// ---- реакции (эмодзи за столом) ----
+const RX = [{ id: 'up', g: '👍', free: 1 }, { id: 'down', g: '👎', free: 1 }, { id: 'lol', g: '😂' }, { id: 'fire', g: '🔥' }], RXCD = 5000;
+const RXPOS = { top: [143, 72, 93, 8], left: [24, 140, 96, 8], right: [262, 140, -66, 8], bottom: [143, 466, 92, -1] };
+const rxOn = () => !!(S && (S.role === 'host' || S.role === 'guest') && !$('#gw').hidden);
+function rxUI(v) {
+  const on = !!(v && S && (S.role === 'host' || S.role === 'guest') && v.phase !== 'over');
+  document.body.classList.toggle('rx', on); $('#emo').hidden = !on; if (!on) rxClose();
+}
+function rxClose() { $('#rxp').hidden = true; document.body.classList.remove('rxo'); }
+function rxOpen() {
+  $('#rxp').innerHTML = RX.map(r => `<button class="rxb${r.free ? '' : ' lk'}" data-e="${r.id}" aria-label="${r.g}"><span>${r.g}</span>${r.free ? '' : '<u>🔒</u>'}</button>`).join('');
+  $('#rxp').hidden = false; document.body.classList.add('rxo');
+}
+function rxShow(seat, e) {
+  if (!S || !S.n || !(seat >= 0 && seat < S.n) || !$('#gw') || $('#gw').hidden) return;
+  const r = RX.find(x => x.id === e); if (!r) return;
+  if (seat !== S.me && (ST.rxOff || (S.rxMute && S.rxMute.has(seat)))) return;
+  const pos = posOf(seat), c = RXPOS[pos]; if (!c) return;
+  const par = $('#act').parentElement, id = 'rxq-' + pos; const old = document.getElementById(id); if (old) old.remove();
+  const b = document.createElement('div'); b.className = 'rxq'; b.id = id; b.textContent = r.g; b.style.left = (c[0] + c[2]) + 'px'; b.style.top = (c[1] + c[3]) + 'px'; par.appendChild(b);
+  setTimeout(() => { b.classList.add('o'); setTimeout(() => b.remove(), 320); }, 2600);
+}
+function rxHost(seat, e) {
+  if (!S || S.role !== 'host' || !S.started || !(seat >= 0 && seat < S.n) || !RX.some(r => r.id === e && r.free)) return;
+  const now = Date.now(); S.rxLast = S.rxLast || {}; if (now - (S.rxLast[seat] || 0) < RXCD - 500) return; S.rxLast[seat] = now;
+  if (seat !== S.me) rxShow(seat, e);
+  S.seats.forEach((o, i) => { if (o.kind === 'peer' && !o.off && i !== seat) Net.send({ t: 'to', id: o.id, m: { t: 'rx', s: seat, e } }); });
+}
+function rxSend(e) {
+  if (!rxOn() || !RX.some(r => r.id === e && r.free)) return; const now = Date.now(); if (now < (S.rxT || 0)) return;
+  S.rxT = now + RXCD; rxClose(); const em = $('#emo'); em.classList.add('cd'); const s0 = S; setTimeout(() => { if (S === s0) em.classList.remove('cd'); }, RXCD);
+  rxShow(S.me, e); if (S.role === 'host') rxHost(S.me, e); else Net.send({ t: 'm', m: { t: 'rx', e } });
+}
+$('#emo').onclick = () => { if (!rxOn() || Date.now() < (S.rxT || 0)) return; rxOpen(); };
+$('#rxp').onclick = e => { const b = e.target.closest('.rxb'); if (!b) return; if (b.classList.contains('lk')) return toast('Эти реакции скоро появятся'); rxSend(b.dataset.e); };
+document.addEventListener('pointerdown', e => { if (!$('#rxp').hidden && !e.target.closest('#rxp')) rxClose(); }, true);
+// заглушить игрока: удержать его аватар
+{ let tm = null; const cancel = () => { clearTimeout(tm); tm = null; };
+  ['#pTop', '#pL', '#pR'].forEach(id => { const el = $(id); el.addEventListener('pointerdown', () => { if (!rxOn()) return; cancel(); tm = setTimeout(() => {
+    const pos = { '#pTop': 'top', '#pL': 'left', '#pR': 'right' }[id], s = [...Array(S.n).keys()].find(q => posOf(q) === pos); if (s == null || s === S.me || !S.seats[s] || S.seats[s].kind === 'bot') return;
+    S.rxMute = S.rxMute || new Set(); const nm = nameOf(s); if (S.rxMute.has(s)) { S.rxMute.delete(s); toast('Реакции игрока ' + nm + ' включены'); } else { S.rxMute.add(s); toast('Реакции игрока ' + nm + ' скрыты'); } }, 650); });
+    ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(t => el.addEventListener(t, cancel)); }); }
 function sendLook() { if (S && S.role === 'host') Net.send({ t: 'look', th: (Shop.byTh(ST.th) || {}).id, bk: ST.bk || 'b_classic' }); }
 const assetsCrit = () => [tblUrl(ST && ST.th || 'emerald'), Art.IMGS[Art.IMGS.length - 1], ...['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp'), ...Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), 'ui/btn_gold.webp', 'ui/btn_dark.webp', 'ui/pill.webp', 'ui/coin.webp', 'ui/card_icon.webp', 'ui2/tag.webp', 'ui2/cnt.webp', ...Art.IMGS];
 const assetsOK = () => Date.now() - AS.t0 > 20000 || assetsCrit().every(u => AS.done.has(u));
@@ -293,7 +335,7 @@ function newSession(role, mode) {
 function endSession(keepNet) {
   if (S) { clearTimeout(S.dt); }
   if (!keepNet) Net.close();
-  S = null; ss.set('bk_room', null); ownLook();
+  S = null; ss.set('bk_room', null); ownLook(); rxUI();
 }
 
 // ---- локальная игра с ботами ----
@@ -432,6 +474,7 @@ function hostMsg(j) {
   if (j.t === 'm' && j.m && typeof j.m === 'object') {
     const i = S.seats.findIndex(x => x.id === j.from); if (i < 0) return; const o = S.seats[i];
     if (j.m.t === 'hello') { o.name = cleanName(j.m.name || 'Гость'); o.ava = safeAva(j.m.ava, o.name); if (!S.started) broadcastLobby(); else sendGo(); }
+    else if (j.m.t === 'rx') rxHost(i, j.m.e);
     else if (S.started) hostAct(i, j.m);
   }
 }
@@ -524,6 +567,7 @@ function guestMsg(j) {
   if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); return; }
   if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.cd = m.cd == null ? null : m.cd; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
   else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
+  else if (m.t === 'rx') rxShow(m.s, m.e);
   else if (m.t === 'ck') { if (m.ck) S.ck = { c: m.ck.c, r: m.ck.r, rt: performance.now() }; }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; S.crd = null; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
 }
@@ -650,7 +694,7 @@ function render(v, sweep) {
   else if (v.phase === 'combo') msg = 'Комбинация!'; else if (v.phase === 'resolve' && t) msg = `Берёт ${nm(t.winner)}`;
   if (!v.alive[v.me] && v.phase !== 'over') msg = 'Вы выбыли — наблюдаете за игрой';
   $('#msg').textContent = msg; $('#msg').classList.toggle('my', !!my);
-  const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size; act.classList.toggle('go', !!my);
+  const act = $('#act'); act.textContent = my ? (v.trick ? 'Отбить' : 'Ходить') : 'Ждите хода'; act.disabled = !my || !S.sel.size; act.classList.toggle('go', !!my); rxUI(v);
   // комбо-баннер
   const bn = $('#bn'), cbk = v.phase === 'combo' && v.cb ? v.cb : (v.phase === 'resolve' && t && t.special ? { kind: t.kind, winner: t.winner, multi: false } : null);
   if (v.phase === 'combo' && v.cb && v.cb.winner === v.me && S.cqR !== v.round) { S.cqR = v.round; dqEv('combo', 1, v.cb.kind); }
@@ -739,6 +783,7 @@ function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
   openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${Shop.TABLES.filter(t => owns(t.id)).map(t => `<button data-t="${t.th}" class="${ST.th === t.th ? 'on' : ''}">${t.name}</button>`).join('')}</div>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="lkc" ${ST.lk !== false ? 'checked' : ''}> Оформление стола и карт от хозяина</label><p class="hint" style="text-align:left;margin:4px 0 0">В онлайн-игре вы видите стол и рубашку карт хозяина. Если выключить, у вас всегда стандартный стол и стандартная рубашка.</p>
+  <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="rxc" ${ST.rxOff ? '' : 'checked'}> Показывать реакции игроков</label><p class="hint" style="text-align:left;margin:4px 0 0">Чтобы скрыть реакции одного игрока, удерживайте его аватар за столом.</p>
   ${TG ? `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="tgPic" ${P.tgp !== false ? 'checked' : ''}> Показывать моё фото из Telegram</label><p class="hint" style="text-align:left;margin:4px 0 0">Если выключить, вместо фото будет выбранный самоцвет. Фото видят другие игроки за столом и в рейтинге.</p>` : ''}<label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
@@ -746,6 +791,7 @@ function settingsM() {
   $('#fbk').onclick = feedbackM;
   $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; savS(); ownLook(); sendLook(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#rxc').onchange = e => { ST.rxOff = !e.target.checked; savS(); };
   $('#lkc').onchange = e => { ST.lk = e.target.checked; savS(); lookApply(); };
   const tgc = $('#tgPic'); if (tgc) tgc.onchange = () => { P.tgp = tgc.checked; savP(); homeUI(); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
