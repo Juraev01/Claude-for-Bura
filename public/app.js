@@ -627,6 +627,7 @@ async function friendsM(tab, data, from) {
   const back = () => { if (S) S.fromFr = null; if (from === 'fin' && S && S.lastFin) { closeM(); finale(S.lastFin); } else closeM(); };
   if (!Acct.on()) { openM('<div class="sheet"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center">Список друзей работает в Telegram: игроков знаем по их аккаунту.</p><button class="btn g" id="frNet" style="width:100%;margin-top:12px">Игра с друзьями</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>', 'fr'); $('#frNet').onclick = () => modeM('net'); $('#frX').onclick = back; return; }
   const rowsOf = (d, tb) => {
+    if (d.loading) return '<p class="hint" style="text-align:center;margin:18px 0">Загрузка…</p>';
     const list = tb === 'friends' ? d.friends : d.recent;
     const empty = tb === 'friends' ? 'Пока никого. Сыграйте онлайн за одним столом: игроки появятся во вкладке «Недавние», оттуда их можно добавить.' : 'Здесь появятся игроки, с которыми вы сядете за один стол онлайн.';
     return list.map(u => `<div class="fr"><div class="fa">${avH(u.ava)}</div><div class="fn"><b>${esc(cleanName(u.name))}</b><small>уровень ${u.lv}</small></div>` +
@@ -650,7 +651,7 @@ async function friendsM(tab, data, from) {
   const draw = (d, tb) => {
     const sh = $('#md .frs');
     if (sh && $('#md').dataset.k === 'fr') {
-      const tbs = $$('#md .tabs2 button'); tbs[0].textContent = cnt(d.friends.length, 'Друзья'); tbs[1].textContent = cnt(d.recent.length, 'Недавние');
+      const tbs = $$('#md .tabs2 button'); tbs[0].textContent = d.loading ? 'Друзья' : cnt(d.friends.length, 'Друзья'); tbs[1].textContent = d.loading ? 'Недавние' : cnt(d.recent.length, 'Недавние');
       tbs.forEach(b => b.classList.toggle('on', b.dataset.t === tb)); $('#md .frl').innerHTML = rowsOf(d, tb); bind(d, tb); return;
     }
     openM(`<div class="sheet frs"><h2 class="gold">Друзья</h2><div class="tabs2"><button data-t="friends" class="${tb === 'friends' ? 'on' : ''}">${cnt(d.friends.length, 'Друзья')}</button><button data-t="recent" class="${tb === 'recent' ? 'on' : ''}">${cnt(d.recent.length, 'Недавние')}</button></div><div class="frl">${rowsOf(d, tb)}</div><button class="btn o" id="frLink" style="width:100%;margin-top:12px">Ссылка: добавить меня в друзья</button><button class="btn g" id="frNet" style="width:100%;margin-top:10px">${from === 'fin' ? 'Назад к итогам' : 'Создать стол'}</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>`, 'fr');
@@ -662,10 +663,10 @@ async function friendsM(tab, data, from) {
     };
   };
   if (data) return draw(data, tab);
-  openM('<div class="sheet frs"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center;margin:24px 0">Загрузка…</p></div>', 'fr0');
-  const d = await Acct.social('list'); if ($('#md').dataset.k !== 'fr0') return;
+  draw({ friends: [], recent: [], loading: true }, tab); const stamp = $('#md').dataset.s = String(Math.random());
+  const d = await Acct.social('list'); if ($('#md').dataset.s !== stamp || $('#md').dataset.k !== 'fr') return;
   if (!d) { openM('<div class="sheet"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center">Не удалось загрузить список. Проверьте связь и попробуйте ещё раз.</p><button class="btn o" id="frX" style="width:100%;margin-top:12px">Закрыть</button></div>', 'fr'); $('#frX').onclick = back; return; }
-  openM('<div class="sheet frs"></div>', 'fr0'); draw(d, tab);
+  draw(d, tab);
 }
 function rulesM() {
   const pc = [[0, 8, 11], [0, 7, 10], [0, 6, 4], [0, 5, 3], [0, 4, 2]];
