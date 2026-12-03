@@ -19,6 +19,7 @@ addEventListener('error', e => rep(e.error || e.message)); addEventListener('unh
 $('#defs').innerHTML = Art.DEFS;
 // ---------- Telegram Mini App ----------
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined && (Telegram.WebApp.platform && Telegram.WebApp.platform !== 'unknown' || Telegram.WebApp.initData) ? Telegram.WebApp : null;
+const CI = '<svg class="ci" viewBox="0 0 32 32"><use href="#coin"/></svg>';
 const TG_LINK = 'https://t.me/KozelBuraBot/Bura';
 const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
 tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
@@ -430,9 +431,9 @@ function escrowReply(j) {
 }
 function bal(j) { P.coins = j.coins + (P.pend || 0); ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU'); }
 function settled(j) {
-  bal(j); S.settle = { net: j.net }; const el = $('#stk'); if (el) el.textContent = stkText();
+  bal(j); S.settle = { net: j.net }; const el = $('#stk'); if (el) el.innerHTML = stkText();
 }
-const stkText = () => S && S.settle ? 'Ставка: ' + (S.settle.net > 0 ? '+' : '') + S.settle.net + ' монет' : 'Расчёт ставки…';
+const stkText = () => S && S.settle ? 'Ставка: ' + (S.settle.net > 0 ? '+' : '') + S.settle.net + CI : 'Расчёт ставки…';
 function hostStart() {
   if (S.starting) return; S.starting = true; const s0 = S;
   withEscrow(() => { if (S !== s0) return; S.starting = false; doStart(); });
@@ -496,8 +497,8 @@ function lobbyUI() {
 function cfgUI() {
   const el = $('#lbCfg'), c = S.cfg; if (!el || !c) return; const host = S.role === 'host';
   const row = (k, t, opts) => `<div class="cr2"><label>${t}</label><div class="chips">${opts.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${String(c[k]) === String(v) ? 'on' : ''}"${host ? '' : ' disabled'}>${l}</button>`).join('')}</div></div>`;
-  const h = row('thr', 'Играть до штрафных', [[6, '6'], [8, '8'], [12, '12']]) + row('clock', 'Скорость игры', [[120, '<b>Быстрая</b><small>2 мин</small>'], [300, '<b>Долгая</b><small>5 мин</small>'], [0, '<b>Без часов</b><small>без лимита</small>']]) + row('redeal', 'Пересдача при комбинации на раздаче', [[true, 'Да'], [false, 'Нет']]) + (Acct.on() ? row('stake', 'Ставка с каждого игрока, монет', [[0, 'Без'], [50, '50'], [100, '100'], [500, '500'], [1000, '1000']]) : '');
-  const hu = S.seats.filter(o => o.kind === 'me' || o.kind === 'peer').length, ph = c.stake ? `<p class="hint" style="margin:6px 0 0">Ставка ${c.stake} · победитель получает банк ${c.stake * Math.max(2, hu)}. Монеты виртуальные, у них нет денежной стоимости.</p>` : '';
+  const h = row('thr', 'Играть до штрафных', [[6, '6'], [8, '8'], [12, '12']]) + row('clock', 'Скорость игры', [[120, '<b>Быстрая</b><small>2 мин</small>'], [300, '<b>Долгая</b><small>5 мин</small>'], [0, '<b>Без часов</b><small>без лимита</small>']]) + row('redeal', 'Пересдача при комбинации на раздаче', [[true, 'Да'], [false, 'Нет']]) + (Acct.on() ? row('stake', 'Ставка с каждого игрока, монет', [[0, 'Без'], [50, CI + '50'], [100, CI + '100'], [500, CI + '500'], [1000, CI + '1000']]) : '');
+  const hu = S.seats.filter(o => o.kind === 'me' || o.kind === 'peer').length, ph = c.stake ? `<p class="hint" style="margin:6px 0 0">Ставка ${c.stake}${CI} · победитель получает банк ${c.stake * Math.max(2, hu)}. Монеты виртуальные, у них нет денежной стоимости.</p>` : '';
   setH(el, h + ph + (c.clock ? '<p class="hint" style="margin:6px 0 0">Часы у каждого игрока свои и идут только на его ходу. Время вышло — игрок проигрывает партию.</p>' : ''));
 }
 $('#lbCfg').onclick = e => {
@@ -530,8 +531,9 @@ function gotView(v) {
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
-  render(v, sweep);
   if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); S.reward = stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
+  render(v, sweep);
+
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -648,7 +650,7 @@ function finale(v) {
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
   const lo = v.over ? esc(v.over.losers.map(nm).join(' + ')) : '', why = v.over && v.over.why ? `<p style="color:#f0a0a0;margin:0 0 6px">${{ time: 'Время хода истекло: ', left: 'Покинул стол: ', surrender: 'Сдался: ' }[v.over.why] || ''}${lo}</p>` : '';
   openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div>${why}<p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
-    `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0} монет`} · +${S.reward ? S.reward[1] : 0} опыта<span id="crd">${crText()}</span></p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
+    `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0}${CI}`} · +${S.reward ? S.reward[1] : 0} опыта<span id="crd">${crText()}</span></p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
   const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { if (S.escBusy) return; S.escBusy = true; const s0 = S; withEscrow(() => { S.escBusy = false; S.rm = null; S.settle = null; closeM(); newGame(); sendGo(); pushAll(); }); setTimeout(() => { if (S === s0) S.escBusy = false; }, 4000); }; }
   const rq = $('#rmq'); if (rq) rq.onclick = () => { Net.send({ t: 'm', m: { t: 'rematch' } }); rq.disabled = true; rq.textContent = 'Реванш предложен'; };
   $('#tomenu').onclick = leave;

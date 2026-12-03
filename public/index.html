@@ -417,6 +417,7 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 .lvbox{padding:10px 12px;border-radius:12px;background:rgba(4,10,20,.55);box-shadow:inset 0 0 0 1px rgba(201,161,74,.3)}.lvh{display:flex;justify-content:space-between;align-items:center;color:#f6e3a2;font:700 15px var(--sans);margin-bottom:6px}.lvh span{display:inline-flex;align-items:center;gap:4px}.lvh img{width:22px;height:22px;object-fit:contain}
 .lvbox .bar{height:8px;border-radius:5px;background:#0b1424;box-shadow:inset 0 0 0 1px #2f4166;overflow:hidden}.lvbox .bar i{display:block;height:100%;background:linear-gradient(90deg,#c79a37,#f5d36f)}.lvbox small{display:block;margin-top:6px;color:var(--mut);font-size:11.5px}
 .gr{max-height:88vh;overflow-x:hidden;overflow-y:auto}.gr h4{margin:12px 0 4px;color:var(--gold2)}.gr p{margin:4px 0;font-size:13.5px}.gr .tbl{margin:6px 0}
+.ci{width:1.2em;height:1.2em;vertical-align:-.26em;margin:0 2px;display:inline-block}.chips button .ci{width:15px;height:15px;vertical-align:-3px}
 /* v11 шрифт итогов */
 .srn{font:700 14px 'Playfair Display',var(--serif);letter-spacing:.01em;padding-top:6px}
 .src i{font:500 11px var(--sans);letter-spacing:.06em;color:#cdb97f}
@@ -448,7 +449,17 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 <symbol id="bok" viewBox="0 0 24 24"><path d="M2 5c3.5-1.3 7-1.2 10 1v14c-3-2.2-6.5-2.3-10-1zM22 5c-3.5-1.3-7-1.2-10 1v14c3-2.2 6.5-2.3 10-1z"/></symbol>
 <symbol id="cup" viewBox="0 0 24 24"><path d="M7 3h10v2.5h3.2c0 3.6-1.7 5.6-4.4 6-.7 1.2-1.7 2-2.8 2.3V17h3v2.5H8V17h3v-3.2c-1.100-.3-2.100-1.100-2.800-2.300-2.700-.4-4.400-2.400-4.400-6H7zm-1.900 4C5.200 8.800 6 9.700 7 10V7zm13.800 0H17v3c1-.3 1.800-1.200 1.900-3z"/></symbol>
 <symbol id="cart" viewBox="0 0 24 24"><path d="M2 3h3l.7 3H22l-2.200 8.300H8.200l.4 1.700H20V18H7.300L4 5H2zM9 19.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zm9 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/></symbol>
-<symbol id="gem" viewBox="0 0 24 24"><path d="M6.500 3h11L22 9l-10 12L2 9z" fill="#c35cf0"/><path d="M6.500 3L9 9l3 12L2 9zM17.500 3L15 9l-3 12 10-12z" fill="#8a2fc2"/><path d="M9 9h6l-3-6z" fill="#e7a8ff"/></symbol>
+<symbol id="gem" viewBox="0 0 24 24"><defs>
+<linearGradient id="gmA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d9ff"/><stop offset="1" stop-color="#b45be6"/></linearGradient>
+<linearGradient id="gmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d98cff"/><stop offset="1" stop-color="#7a22bf"/></linearGradient>
+<linearGradient id="gmC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a23fdc"/><stop offset="1" stop-color="#4a1385"/></linearGradient>
+<linearGradient id="gmD" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d2fcb"/><stop offset="1" stop-color="#3b0f6e"/></linearGradient></defs>
+<path d="M12 22.4L1.4 9 7.2 2.4h9.6L22.6 9z" fill="#2a0a4d" opacity=".55" transform="translate(0 .5)"/>
+<path d="M2 9l5.500-6h2.500l-.5 6z" fill="url(#gmA)"/><path d="M7.500 3h9l-2 6h-5z" fill="#f3d3ff"/><path d="M16.500 3L22 9h-7.500l2-6z" fill="url(#gmB)"/>
+<path d="M2 9h7.500L12 22z" fill="url(#gmC)"/><path d="M9.500 9h5L12 22z" fill="url(#gmB)"/><path d="M14.500 9H22L12 22z" fill="url(#gmD)"/>
+<path d="M7.500 3h9L22 9 12 22 2 9z" fill="none" stroke="#f0d27a" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M2 9h20M9.500 9L7.500 3M14.500 9l2-6" fill="none" stroke="#fff3c4" stroke-width=".3" opacity=".7"/>
+<path d="M5 6.200l.7-1.600.7 1.600 1.600.7-1.600.7-.7 1.600-.7-1.600-1.600-.7z" fill="#fff" opacity=".9" transform="translate(5.2 -.4) scale(.55)"/></symbol>
 <symbol id="cal" viewBox="0 0 24 24"><path d="M5 3h2v2h10V3h2v2h2v16H3V5h2zm-0 6v10h14V9zm3.400 4.900l1.800 1.800 4.300-4.300 1.200 1.200-5.500 5.500-3-3z" fill-rule="evenodd"/></symbol>
 <symbol id="tgp" viewBox="0 0 24 24"><path d="M18 16.1c-.8 0-1.5.3-2 .8L8.900 12.800c.1-.3.1-.5.1-.8s0-.5-.1-.8L16 7.100c.5.5 1.200.9 2 .9 1.700 0 3-1.300 3-3s-1.300-3-3-3-3 1.300-3 3c0 .3 0 .5.1.8L8 9.900C7.500 9.400 6.800 9 6 9c-1.700 0-3 1.300-3 3s1.300 3 3 3c.8 0 1.500-.4 2-.9l7.100 4.200c-.1.2-.1.500-.1.700 0 1.600 1.300 2.900 2.900 2.900s2.900-1.300 2.900-2.900-1.200-2.900-2.800-2.900z" fill="#f1d98f"/></symbol>
 <symbol id="hom" viewBox="0 0 24 24"><path d="M12 2.5L1.8 11.5h3V21h5.6v-6h3.2v6h5.6v-9.5h3z"/></symbol>
