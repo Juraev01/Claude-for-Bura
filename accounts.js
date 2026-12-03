@@ -80,13 +80,17 @@ module.exports = function (dir) {
     },
     info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
-    sync(user, profile, rev) {
+    coins: id => (db[id] ? db[id].profile.coins : null),
+    addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
+    sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = Math.min(cli.coins, 20000); a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
       a.seen = now;
-      if (profile && Number(rev) === a.rev) { a.profile = cli; a.rev++; }
-      else if (profile) { a.profile = merge(a.profile, cli); a.rev++; }
+      // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
+      const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
+      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins }; a.rev++; }
+      else if (profile) { a.profile = { ...merge(a.profile, cli), coins }; a.rev++; }
       save(); return { profile: a.profile, rev: a.rev };
     }
   };

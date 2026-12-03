@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const BASE = 'http://localhost:3111'
   await host.click('#lbCfg [data-k=thr][data-v="6"]'); await host.click('#lbCfg [data-k=clock][data-v="300"]'); await host.click('#lbCfg [data-k=redeal][data-v=false]'); await host.waitForTimeout(300);
   const g = await mk('guest'); await g.goto(`${BASE}/?fast#r=${code}`); await g.reload(); await g.waitForTimeout(900);
   await host.screenshot({ path: '/tmp/claude-0/shots/cfg_host.png' }); await g.screenshot({ path: '/tmp/claude-0/shots/cfg_guest.png' });
-  const gc = await g.evaluate(() => JSON.stringify(__bk.S.cfg)); if (gc !== '{"thr":6,"redeal":false,"clock":300}') bad.push('guest cfg ' + gc);
+  const gc = await g.evaluate(() => JSON.stringify(__bk.S.cfg)); if (gc !== '{"thr":6,"redeal":false,"clock":300,"stake":0}') bad.push('guest cfg ' + gc);
   const dis = await g.evaluate(() => [...document.querySelectorAll('#lbCfg button')].every(b => b.disabled)); if (!dis) bad.push('guest can edit cfg');
   // короткие часы для проверки вылета
   const cdTxt = await g.textContent('#lbH'); if (!/через/.test(cdTxt)) bad.push('guest sees no countdown: ' + cdTxt);

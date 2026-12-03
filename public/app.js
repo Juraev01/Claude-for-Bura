@@ -40,7 +40,7 @@ const lvl = () => 1 + Math.floor(P.xp / 100), RANKS = [[10, 'Гроссмейс�
 const wins = () => Object.values(P.st).reduce((a, x) => a + x.w, 0);
 let ST = ls.get('bk_st', null) || { th: 'emerald', thr: 12, redeal: true };
 const CLK = { 0: 'Без часов', 120: 'Быстрая · 2 мин', 300: 'Долгая · 5 мин' };
-const defCfg = () => ({ thr: [6, 8, 12].includes(ST.thr) ? ST.thr : 12, redeal: ST.redeal !== false, clock: [0, 120, 300].includes(ST.clk) ? ST.clk : 0 });
+const defCfg = () => ({ thr: [6, 8, 12].includes(ST.thr) ? ST.thr : 12, redeal: ST.redeal !== false, clock: [0, 120, 300].includes(ST.clk) ? ST.clk : 0, stake: 0 });
 if (!ST.lv) ST.lv = 'master';
 if (!P.st) P.st = {};
 const savP = () => { ls.set('bk_pf', P); Acct.later(); }, savS = () => ls.set('bk_st', ST);
@@ -53,16 +53,18 @@ const Acct = {
     try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code, ...extra }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   },
   body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st }; },
+  key(b) { return JSON.stringify({ ...b, coins: 0 }); },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
   async sync(keep) {
     if (!this.on() || this.busy) { if (this.busy) this.later(); return; }
-    this.busy = true; const sent = JSON.stringify(this.body());
+    this.busy = true; const sent = JSON.stringify(this.body()), sentKey = this.key(this.body());
     try {
-      const r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0) }) });
+      const earn = P.pend || 0, r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0), earn }) });
       if (!r.ok) return; const j = await r.json(); ls.set('bk_rev', j.rev);
-      if (JSON.stringify(this.body()) !== sent) { this.later(); return; }
-      const q = j.profile; if (!q || JSON.stringify(q) === sent) return;
-      P.name = q.name; P.ava = q.ava; P.coins = q.coins; P.xp = q.xp; P.st = q.st; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
+      P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
+      if (this.key(this.body()) !== sentKey) { this.later(); return; }
+      const q = j.profile; if (!q || this.key(q) === sentKey) return;
+      P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
     } catch (e) { } finally { this.busy = false; }
   }
 };
@@ -259,10 +261,13 @@ function startHostNet(mode) {
   newSession('host', mode); S.cfg = defCfg();
   S.seats = [meOcc()]; for (let i = 1; i < S.n; i++) S.seats.push({ kind: 'empty', name: 'Свободно', ava: '' });
   S.sel2 = -1; scr('lobby'); lobbyUI();
-  Net.open(() => { const r = ss.get('bk_room'); return r && r.role === 'h' ? { t: 'create', code: r.code, token: r.token, initData: Acct.init() } : { t: 'create', initData: Acct.init() }; }, hostMsg);
+  Net.open(() => { const r = ss.get('bk_room'); return r && r.role === 'h' ? { t: 'create', code: r.code, token: r.token, initData: Acct.init(), stake: S.cfg.stake || 0 } : { t: 'create', initData: Acct.init(), stake: S.cfg.stake || 0 }; }, hostMsg);
 }
 function hostMsg(j) {
   if (!S || S.role !== 'host') return;
+  if (j.t === 'escrow') return escrowReply(j);
+  if (j.t === 'bal') return bal(j);
+  if (j.t === 'settled') return settled(j);
   if (j.t === 'err') { toast(j.e === 'file' ? 'Онлайн работает только с сервера' : 'Сервер занят'); if (!S.code) { endSession(); scr('home'); } return; }
   if (j.t === 'created') {
     S.code = j.code; ss.set('bk_room', { role: 'h', code: j.code, token: j.token });
@@ -275,7 +280,7 @@ function hostMsg(j) {
       });
       if (!S.started) S.seats.forEach((x, i) => { if (x.kind === 'peer' && !ids.has(x.id)) S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; });
     }
-    if (S.started) { sendGo(); pushAll(); drive(); } else { lobbyUI(); broadcastLobby(); } return;
+    if (S.started) { sendGo(); pushAll(); drive(); sendFin(); } else { lobbyUI(); broadcastLobby(); } return;
   }
   if (j.t === 'peer') {
     let o = S.seats.find(x => x.id === j.id);
@@ -316,7 +321,35 @@ function autoStart() {
 function sendGo(only) {
   S.seats.forEach((o, i) => { if (o.kind === 'peer' && (!only || o.id === only)) Net.send({ t: 'to', id: o.id, m: { t: 'go', cfg: S.cfg, mode: S.mode, seats: seatsPub(), you: i, g: S.gid } }); });
 }
+// ---- ставки ----
+function sendFin() {
+  if (!S || S.role !== 'host' || !S.V || S.V.phase !== 'over' || !S.cfg || !S.cfg.stake || !S.V.over) return;
+  const w = S.V.over.winners.map(i => S.seats[i]).filter(o => o && (o.kind === 'me' || o.kind === 'peer')).map(o => o.kind === 'me' ? 'h' : o.id);
+  Net.send({ t: 'fin', winners: w });
+}
+function withEscrow(cb) {
+  if (!S.cfg || !S.cfg.stake || !Acct.on()) return cb();
+  S.escCb = cb; Net.send({ t: 'escrow' });
+}
+function escrowReply(j) {
+  const cb = S.escCb; S.escCb = null;
+  if (j.ok) { if (cb) cb(); return; }
+  S.cd = null; clearInterval(S.cdt);
+  const names = (j.who || []).map(id => id === 'h' ? 'у вас' : 'у ' + ((S.seats.find(o => o.id === id) || {}).name || 'игрока')).join(', ');
+  toast(j.why === 'coins' ? 'Не хватает монет ' + names : 'Ставки доступны только игрокам из Telegram');
+  broadcastLobby();
+}
+function bal(j) { P.coins = j.coins + (P.pend || 0); ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU'); }
+function settled(j) {
+  bal(j); S.settle = { net: j.net }; const el = $('#stk'); if (el) el.textContent = stkText();
+}
+const stkText = () => S && S.settle ? 'Ставка: ' + (S.settle.net > 0 ? '+' : '') + S.settle.net + ' монет' : 'Расчёт ставки…';
 function hostStart() {
+  if (S.starting) return; S.starting = true; const s0 = S;
+  withEscrow(() => { if (S !== s0) return; S.starting = false; doStart(); });
+  setTimeout(() => { if (S === s0) S.starting = false; }, 4000);
+}
+function doStart() {
   for (let i = 0; i < S.n; i++) if (S.seats[i].kind === 'empty') S.seats[i] = botOcc(i + 2);
   const nm = new Set(); S.seats.forEach(o => { if (o.kind === 'bot') { while (nm.has(o.name) || S.seats.some(x => x !== o && x.name === o.name)) o.name = BN[Math.floor(Math.random() * BN.length)]; nm.add(o.name); } });
   S.me = S.seats.findIndex(o => o.kind === 'me');
@@ -334,8 +367,10 @@ function startGuest(code) {
 }
 function guestMsg(j) {
   if (!S || S.role !== 'guest') return;
+  if (j.t === 'bal') return bal(j);
+  if (j.t === 'settled') return settled(j);
   if (j.t === 'err') {
-    const t = { noroom: 'Комната не найдена или уже закрыта', locked: 'Игра уже началась', full: 'В комнате нет мест', file: 'Онлайн работает только с сервера' }[j.e] || 'Не удалось войти';
+    const t = { noroom: 'Комната не найдена или уже закрыта', locked: 'Игра уже началась', full: 'В комнате нет мест', coins: 'Не хватает монет для ставки ' + (j.stake || ''), auth: 'Стол со ставкой доступен только в Telegram', file: 'Онлайн работает только с сервера' }[j.e] || 'Не удалось войти';
     endSession(); scr('join'); $('#jc').textContent = location.hash.slice(3); $('#jm').textContent = t; return;
   }
   if (j.t === 'joined') { ss.set('bk_room', { role: 'g', code: S.code, token: j.token }); Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); if (!j.hostOn) $('#lbM').textContent = 'Хост переподключается…'; return; }
@@ -367,13 +402,14 @@ function lobbyUI() {
 function cfgUI() {
   const el = $('#lbCfg'), c = S.cfg; if (!el || !c) return; const host = S.role === 'host';
   const row = (k, t, opts) => `<div class="cr2"><label>${t}</label><div class="chips">${opts.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${String(c[k]) === String(v) ? 'on' : ''}"${host ? '' : ' disabled'}>${l}</button>`).join('')}</div></div>`;
-  const h = row('thr', 'Играть до штрафных', [[6, '6'], [8, '8'], [12, '12']]) + row('clock', 'Скорость игры', [[120, '<b>Быстрая</b><small>2 мин</small>'], [300, '<b>Долгая</b><small>5 мин</small>'], [0, '<b>Без часов</b><small>без лимита</small>']]) + row('redeal', 'Пересдача при комбинации на раздаче', [[true, 'Да'], [false, 'Нет']]);
-  setH(el, h + (c.clock ? '<p class="hint" style="margin:6px 0 0">Часы у каждого игрока свои и идут только на его ходу. Время вышло — игрок проигрывает партию.</p>' : ''));
+  const h = row('thr', 'Играть до штрафных', [[6, '6'], [8, '8'], [12, '12']]) + row('clock', 'Скорость игры', [[120, '<b>Быстрая</b><small>2 мин</small>'], [300, '<b>Долгая</b><small>5 мин</small>'], [0, '<b>Без часов</b><small>без лимита</small>']]) + row('redeal', 'Пересдача при комбинации на раздаче', [[true, 'Да'], [false, 'Нет']]) + (Acct.on() ? row('stake', 'Ставка с каждого игрока, монет', [[0, 'Без'], [50, '50'], [100, '100'], [500, '500'], [1000, '1000']]) : '');
+  const hu = S.seats.filter(o => o.kind === 'me' || o.kind === 'peer').length, ph = c.stake ? `<p class="hint" style="margin:6px 0 0">Ставка ${c.stake} · победитель получает банк ${c.stake * Math.max(2, hu)}. Монеты виртуальные, у них нет денежной стоимости.</p>` : '';
+  setH(el, h + ph + (c.clock ? '<p class="hint" style="margin:6px 0 0">Часы у каждого игрока свои и идут только на его ходу. Время вышло — игрок проигрывает партию.</p>' : ''));
 }
 $('#lbCfg').onclick = e => {
   const b = e.target.closest('button[data-k]'); if (!b || !S || S.role !== 'host' || S.started) return;
   const k = b.dataset.k; let v = b.dataset.v; v = v === 'true' ? true : v === 'false' ? false : +v; S.cfg[k] = v;
-  if (k === 'thr') ST.thr = v; else if (k === 'redeal') ST.redeal = v; else if (k === 'clock') ST.clk = v; savS(); broadcastLobby();
+  if (k === 'stake') { if (v > P.coins) { S.cfg.stake = 0; return toast('Не хватает монет для такой ставки'); } Net.send({ t: 'cfg', stake: v }); } else if (k === 'thr') ST.thr = v; else if (k === 'redeal') ST.redeal = v; else if (k === 'clock') ST.clk = v; savS(); broadcastLobby();
 };
 $('#lbS').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b || !S || S.role !== 'host') return; const i = +b.dataset.i;
@@ -401,7 +437,7 @@ function gotView(v) {
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
   render(v, sweep);
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; S.reward = won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; P.xp += S.reward[1]; savP(); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; S.reward = stk ? [0, won ? 60 : 20] : won ? [100, 60] : [20, 20]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (stk && S.role === 'host') sendFin(); }
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -430,7 +466,7 @@ function render(v, sweep) {
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   setH($('#tr'), (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`);
   $('#live').hidden = !(S && S.role !== 'local');
-  setH($('#inf'), `<svg class="arc" viewBox="0 0 234 62"><defs><path id="arcp" d="M 38 33 Q 117 14 196 33"/></defs><text><textPath href="#arcp" startOffset="50%" text-anchor="middle">Партия ${v.round}</textPath></text></svg>${v.eggs ? `<span class="egg">яйца ×${2 ** v.eggs}</span>` : ''}`);
+  setH($('#inf'), `<svg class="arc" viewBox="0 0 234 62"><defs><path id="arcp" d="M 38 33 Q 117 14 196 33"/></defs><text><textPath href="#arcp" startOffset="50%" text-anchor="middle">Партия ${v.round}</textPath></text></svg>${v.eggs ? `<span class="egg">яйца ×${2 ** v.eggs}</span>` : ''}${S.cfg && S.cfg.stake ? `<i class="stk"><small>ставка</small>${S.cfg.stake}</i>` : ''}`);
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
@@ -516,8 +552,8 @@ function finale(v) {
   const names = v.over ? v.over.winners.map(nm).join(' + ') : '';
   const why = v.over && v.over.why === 'time' ? `<p style="color:#f0a0a0;margin:0 0 6px">Время хода истекло: ${esc(v.over.losers.map(nm).join(' + '))}</p>` : '';
   openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div>${why}<p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
-    `<p style="color:var(--gold2);margin:0 0 10px">+${S.reward ? S.reward[0] : 0} монет · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
-  const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { S.rm = null; closeM(); newGame(); sendGo(); pushAll(); }; }
+    `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0} монет`} · +${S.reward ? S.reward[1] : 0} опыта</p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
+  const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { if (S.escBusy) return; S.escBusy = true; const s0 = S; withEscrow(() => { S.escBusy = false; S.rm = null; S.settle = null; closeM(); newGame(); sendGo(); pushAll(); }); setTimeout(() => { if (S === s0) S.escBusy = false; }, 4000); }; }
   const rq = $('#rmq'); if (rq) rq.onclick = () => { Net.send({ t: 'm', m: { t: 'rematch' } }); rq.disabled = true; rq.textContent = 'Реванш предложен'; };
   $('#tomenu').onclick = leave;
   if (S.code && Acct.on()) { const h = document.createElement('button'); h.className = 'btn o'; h.style.cssText = 'width:100%;margin-top:10px'; h.textContent = 'Игроки за столом: в друзья'; h.onclick = () => friendsM('recent', null, 'fin'); $('#tomenu').after(h); }
