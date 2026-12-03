@@ -481,7 +481,8 @@ function render(v, sweep) {
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   setH($('#tr'), (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`);
   $('#live').hidden = !(S && S.role !== 'local'); $('#sur').hidden = v.phase === 'over';
-  setH($('#inf'), `<svg class="arc" viewBox="0 0 234 62"><defs><path id="arcp" d="M 38 33 Q 117 14 196 33"/></defs><text><textPath href="#arcp" startOffset="50%" text-anchor="middle">Партия ${v.round}</textPath></text></svg>${v.eggs ? `<span class="egg">яйца ×${2 ** v.eggs}</span>` : ''}${S.cfg && S.cfg.stake ? `<i class="stk"><small>ставка</small>${S.cfg.stake}</i>` : ''}`);
+  const STK = !!(S.cfg && S.cfg.stake);
+  setH($('#inf'), `<svg class="arc" viewBox="0 0 234 62"><defs><path id="arcp" d="M 38 ${STK ? 30 : 33} Q 117 ${STK ? 11 : 14} 196 ${STK ? 30 : 33}"/><path id="arcq" d="M 52 42 Q 117 28 182 42"/></defs><text><textPath href="#arcp" startOffset="50%" text-anchor="middle">Партия ${v.round}</textPath></text>${STK ? `<text class="t2"><textPath href="#arcq" startOffset="50%" text-anchor="middle">игра на ${S.cfg.stake} монет</textPath></text>` : ''}</svg>${v.eggs ? `<span class="egg">яйца ×${2 ** v.eggs}</span>` : ''}`);
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
