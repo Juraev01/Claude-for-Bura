@@ -449,17 +449,17 @@ input,textarea,select{font:inherit;color:var(--ink);-webkit-user-select:text;use
 <!-- ПРИГЛАШЕНИЕ -->
 <section class="scr" id="join" hidden><div class="wrap" style="text-align:center;padding-top:70px">
  <h1 class="gold" style="font:700 46px var(--serif);margin:0">Бур-козёл</h1>
- <p style="color:var(--mut)">Вас приглашают в комнату</p><div class="code gold" id="jc"></div>
+ <p style="color:var(--mut)">Не удалось сесть за стол</p><div class="code gold" id="jc" hidden></div>
  <p id="jm" style="color:var(--gold2);min-height:22px"></p>
- <button class="btn g" id="jgo" style="width:100%;margin:8px 0">Войти в игру</button>
+ <button class="btn g" id="jgo" style="width:100%;margin:8px 0">Попробовать снова</button>
  <button class="btn o" id="jmenu" style="width:100%">В меню</button>
 </div></section>
 
 <!-- ЛОББИ -->
 <section class="scr" id="lobby" hidden><div class="wrap">
  <div style="text-align:center;margin-top:10px;font:700 26px var(--serif)" class="gold" id="lbM"></div>
- <div class="code gold" id="lbC"></div>
- <button class="btn g" id="lbShare" style="width:100%">Пригласить друзей</button><button class="btn o" id="lbFr" style="width:100%;margin-top:8px" hidden>Позвать из списка друзей</button>
+  <button class="btn g" id="lbFr" style="width:100%" hidden>Позвать друга</button><button class="btn o" id="lbShare" style="width:100%;margin-top:8px">Отправить ссылку</button>
+ <div id="lbC" hidden></div>
  <div class="cfg" id="lbCfg"></div>
  <div class="seats" id="lbS"></div>
  <p class="hint" id="lbH" style="margin:0 0 14px"></p>

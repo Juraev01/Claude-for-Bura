@@ -28,6 +28,7 @@ const tgStart = () => {
   if (typeof p === 'string' && /^r?_?([A-Za-z0-9]{3,8})$/.test(p)) { const c = /^([A-Za-z0-9]{3,8})$/.test(p) ? p : p.replace(/^r?_/, ''); return /^[A-Za-z0-9]{3,8}$/.test(c) ? c.toUpperCase() : null; }
   return null;
 };
+const tgFriend = () => { let p = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param; if (!p) { const m = /tgWebAppStartParam=([A-Za-z0-9_-]+)/.exec(location.hash + '&' + location.search); if (m) p = m[1]; } const m = typeof p === 'string' && /^f_([a-f0-9]{12})$/.exec(p); return m ? m[1] : null; };
 const BADW = /(хуй|хуе|хуя|хуи|пизд|бляд|блят|залуп|пидор|пидар|мудак|гандон|ебан|ебат|ебал|ёбан|ёбал|шлюх|сука|суки|fuck|shit|nigg|cunt|bitch)/i;
 const cleanName = s => { let n = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/(https?:\/\/\S*|t\.me\S*|www\.\S*|@\w+)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || BADW.test(n.replace(/[\s._\-*0]/g, '')) ? 'Игрок' : n; };
 const safeAva = (a, n) => /^g:\d{1,2}$/.test(a || '') ? a : 'g:' + ([...String(n || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 12;
@@ -47,9 +48,9 @@ const savP = () => { ls.set('bk_pf', P); Acct.later(); }, savS = () => ls.set('b
 const Acct = {
   t: null, busy: false,
   on() { return !!(TG && TG.initData); }, init() { return this.on() ? TG.initData : undefined; },
-  async social(op, id, code) {
+  async social(op, id, code, extra) {
     if (!this.on()) return null;
-    try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+    try { const r = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, op, id, code, ...extra }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   },
   body() { return { name: P.name, ava: P.ava, coins: P.coins, xp: P.xp, st: P.st }; },
   later() { if (!this.on()) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 2000); },
@@ -285,9 +286,9 @@ function hostMsg(j) {
         o = S.seats[i] = { kind: 'peer', id: j.id, name: 'Гость', ava: 'g:3' };
       }
       o.off = false;
-      if (S.started) { sendGo(j.id); pushAll(); drive(); } else broadcastLobby();
+      if (S.started) { sendGo(j.id); pushAll(); drive(); } else { broadcastLobby(); autoStart(); }
     } else if (o) {
-      if (!S.started) { const i = S.seats.indexOf(o); S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; broadcastLobby(); }
+      if (!S.started) { const i = S.seats.indexOf(o); S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; broadcastLobby(); autoStart(); }
       else { o.off = true; if (j.gone) o.gone = true; S.ready.delete(S.seats.indexOf(o)); checkReady(); drive(); pushAll(); }
     }
     return;
@@ -298,7 +299,20 @@ function hostMsg(j) {
     else if (S.started) hostAct(i, j.m);
   }
 }
-function broadcastLobby() { lobbyUI(); S.seats.forEach((o, i) => { if (o.kind === 'peer') Net.send({ t: 'to', id: o.id, m: { t: 'lob', cfg: S.cfg, mode: S.mode, code: S.code, seats: seatsPub(), you: i } }); }); }
+function broadcastLobby() { lobbyUI(); S.seats.forEach((o, i) => { if (o.kind === 'peer') Net.send({ t: 'to', id: o.id, m: { t: 'lob', cd: S.cd, cfg: S.cfg, mode: S.mode, code: S.code, seats: seatsPub(), you: i } }); }); }
+// все места заняты людьми: короткий отсчёт и старт без лишних кнопок
+function autoStart() {
+  if (!S || S.role !== 'host' || S.started) return;
+  const full = S.seats.length > 1 && S.seats.every(o => o.kind === 'me' || o.kind === 'peer');
+  if (!full) { if (S.cd != null) { clearInterval(S.cdt); S.cd = null; broadcastLobby(); } return; }
+  if (S.cd != null) return;
+  S.cd = 3; broadcastLobby(); const s0 = S;
+  S.cdt = setInterval(() => {
+    if (S !== s0 || S.started) return clearInterval(s0.cdt);
+    if (!S.seats.every(o => o.kind === 'me' || o.kind === 'peer')) { clearInterval(S.cdt); S.cd = null; broadcastLobby(); return; }
+    S.cd--; if (S.cd <= 0) { clearInterval(S.cdt); S.cd = null; hostStart(); } else broadcastLobby();
+  }, 1000);
+}
 function sendGo(only) {
   S.seats.forEach((o, i) => { if (o.kind === 'peer' && (!only || o.id === only)) Net.send({ t: 'to', id: o.id, m: { t: 'go', cfg: S.cfg, mode: S.mode, seats: seatsPub(), you: i, g: S.gid } }); });
 }
@@ -306,7 +320,7 @@ function hostStart() {
   for (let i = 0; i < S.n; i++) if (S.seats[i].kind === 'empty') S.seats[i] = botOcc(i + 2);
   const nm = new Set(); S.seats.forEach(o => { if (o.kind === 'bot') { while (nm.has(o.name) || S.seats.some(x => x !== o && x.name === o.name)) o.name = BN[Math.floor(Math.random() * BN.length)]; nm.add(o.name); } });
   S.me = S.seats.findIndex(o => o.kind === 'me');
-  S.started = true; Net.send({ t: 'lock', v: true });
+  S.started = true; S.cd = null; clearInterval(S.cdt); Net.send({ t: 'lock', v: true });
   newGame(); sendGo(); pushAll(); scr('game'); fit();
 }
 
@@ -314,7 +328,7 @@ function hostStart() {
 function startGuest(code) {
   const prev = ss.get('bk_room');
   newSession('guest', 'duel'); S.code = code; S.n = 2;
-  scr('lobby'); $('#lbC').textContent = code; $('#lbM').textContent = 'Подключение…'; $('#lbS').innerHTML = ''; $('#lbGo').hidden = true; $('#lbShare').hidden = true; $('#lbH').textContent = '';
+  scr('lobby'); $('#lbM').textContent = 'Подключение…'; $('#lbS').innerHTML = ''; $('#lbGo').hidden = true; $('#lbShare').hidden = true; $('#lbH').textContent = '';
   let tok = prev && prev.role === 'g' && prev.code === code ? prev.token : undefined;
   Net.open(() => { const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === code) tok = r.token; return { t: 'join', code, token: tok, initData: Acct.init() }; }, guestMsg);
 }
@@ -330,7 +344,7 @@ function guestMsg(j) {
   if (j.t !== 'm' || !j.m) return;
   const m = j.m;
   if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: P.ava } }); return; }
-  if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
+  if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.cd = m.cd == null ? null : m.cd; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
   else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
 }
@@ -339,15 +353,15 @@ function guestMsg(j) {
 function lobbyUI() {
   if (!S) return;
   const host = S.role === 'host';
-  $('#lbM').textContent = MODES[S.mode].name; $('#lbC').textContent = S.code || '· · · · ·';
-  $('#lbShare').hidden = !host; $('#lbGo').hidden = !host;
+  $('#lbM').textContent = MODES[S.mode].name; $('#lbC').textContent = S.code || '';
+  $('#lbShare').hidden = !host; $('#lbGo').hidden = !host; $('#lbFr').hidden = !host || !Acct.on();
   const teams = S.mode === 'teams';
   $('#lbS').innerHTML = S.seats.map((o, i) => {
     const e = o.kind === 'empty';
     return `<button class="seat${e ? ' empty' : ''} ${teams ? 't' + (i % 2) : ''}${S.sel2 === i ? ' sel' : ''}" data-i="${i}">${e ? '<span class="avw"><span class="av"><svg class="cr" viewBox="0 0 24 24"><use href="#st8"/></svg></span></span>' : avH(o.ava)}<span style="min-width:0"><div class="nm">${esc(o.name)}${i === S.me || o.kind === 'me' ? ' (вы)' : ''}</div><div class="sb">${e ? 'ждём друга' : o.kind === 'bot' ? 'бот' : 'игрок'}${teams ? ' · ' + (i % 2 ? 'команда Б' : 'команда А') : ''}</div></span></button>`;
   }).join('');
   cfgUI();
-  $('#lbH').textContent = host ? (teams ? 'Напарники сидят напротив: места 1 и 3 — команда А, 2 и 4 — команда Б. Коснитесь двух мест, чтобы поменять.' : 'Свободные места займут боты. Коснитесь двух мест, чтобы поменять.') : 'Ждём, пока хозяин начнёт игру…';
+  $('#lbH').textContent = S.cd != null ? 'Все в сборе. Игра начнётся через ' + S.cd + '…' : host ? (teams ? 'Напарники сидят напротив: места 1 и 3 — команда А, 2 и 4 — команда Б. Коснитесь двух мест, чтобы поменять.' : 'Свободные места займут боты. Коснитесь двух мест, чтобы поменять.') : 'Ждём, пока хозяин начнёт игру…';
   $('#lbGo').disabled = !host || !S.code;
 }
 function cfgUI() {
@@ -549,10 +563,9 @@ const MD = [['duel', 'Дуэль', 'Один на один', '<circle cx="32" cy
   ['teams', 'Парами 2×2', 'Напарник сидит напротив', '<circle cx="32" cy="32" r="17" fill="#0e3a30" stroke="#c9a14a" stroke-width="1.5"/><circle cx="32" cy="9" r="6" fill="#ecd08a"/><circle cx="32" cy="55" r="6" fill="#ecd08a"/><circle cx="9" cy="32" r="6" fill="#b9c6dc"/><circle cx="55" cy="32" r="6" fill="#b9c6dc"/>']];
 function modeM(kind) {
   const net = kind === 'net';
-  openM(`<div class="sheet"><h2 class="gold">${net ? 'Игра с друзьями' : 'Игра с ботами'}</h2>${MD.map(m => `<button class="mrow" data-m="${m[0]}"><svg class="tb" viewBox="0 0 64 64">${m[3]}</svg><span><b>${m[1]}</b><small>${m[2]}${net ? ' · до ' + MODES[m[0]].n + ' игроков' : ''}</small></span></button>`).join('')}${net ? '<div class="codein"><input type="text" id="cin" maxlength="6" placeholder="КОД КОМНАТЫ"><button class="btn g" id="cgo">Войти</button></div>' : ''}<button class="btn o" id="no" style="width:100%;margin-top:14px">Закрыть</button></div>`, 'mode');
+  openM(`<div class="sheet"><h2 class="gold">${net ? 'Игра с друзьями' : 'Игра с ботами'}</h2>${MD.map(m => `<button class="mrow" data-m="${m[0]}"><svg class="tb" viewBox="0 0 64 64">${m[3]}</svg><span><b>${m[1]}</b><small>${m[2]}${net ? ' · до ' + MODES[m[0]].n + ' игроков' : ''}</small></span></button>`).join('')}<button class="btn o" id="no" style="width:100%;margin-top:14px">Закрыть</button></div>`, 'mode');
   $('#no').onclick = closeM;
   $$('#md .mrow').forEach(b => b.onclick = () => { const m = b.dataset.m; closeM(); net ? startHostNet(m) : startLocal(m); });
-  if (net) $('#cgo').onclick = () => { const c = $('#cin').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,8}$/.test(c)) { closeM(); location.hash = '#r=' + c; route(); } else toast('Введите код из 5 символов'); };
 }
 
 // ---------- друзья ----------
@@ -573,7 +586,7 @@ async function friendsM(tab, data, from) {
     $$('#md .fr button[data-op]').forEach(b => b.onclick = async () => {
       const op = b.dataset.op, id = b.dataset.id; b.disabled = true;
       if (op === 'invite') {
-        if (!(S && S.code && S.role === 'host')) { toast('Сначала создайте комнату'); b.disabled = false; return modeM('net'); }
+        if (!(S && S.code && S.role === 'host')) { toast('Сначала создайте стол'); b.disabled = false; return modeM('net'); }
         const r = await Acct.social('invite', id, S.code); toast(r && r.ok ? 'Приглашение отправлено' : 'Не удалось отправить'); b.disabled = false; if (r) draw(r, tb); return;
       }
       const r = await Acct.social(op, id); if (!r) { toast('Нет связи с сервером'); b.disabled = false; return; }
@@ -588,8 +601,13 @@ async function friendsM(tab, data, from) {
       const tbs = $$('#md .tabs2 button'); tbs[0].textContent = cnt(d.friends.length, 'Друзья'); tbs[1].textContent = cnt(d.recent.length, 'Недавние');
       tbs.forEach(b => b.classList.toggle('on', b.dataset.t === tb)); $('#md .frl').innerHTML = rowsOf(d, tb); bind(d, tb); return;
     }
-    openM(`<div class="sheet frs"><h2 class="gold">Друзья</h2><div class="tabs2"><button data-t="friends" class="${tb === 'friends' ? 'on' : ''}">${cnt(d.friends.length, 'Друзья')}</button><button data-t="recent" class="${tb === 'recent' ? 'on' : ''}">${cnt(d.recent.length, 'Недавние')}</button></div><div class="frl">${rowsOf(d, tb)}</div><button class="btn g" id="frNet" style="width:100%;margin-top:12px">${from === 'fin' ? 'Назад к итогам' : 'Создать комнату'}</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>`, 'fr');
+    openM(`<div class="sheet frs"><h2 class="gold">Друзья</h2><div class="tabs2"><button data-t="friends" class="${tb === 'friends' ? 'on' : ''}">${cnt(d.friends.length, 'Друзья')}</button><button data-t="recent" class="${tb === 'recent' ? 'on' : ''}">${cnt(d.recent.length, 'Недавние')}</button></div><div class="frl">${rowsOf(d, tb)}</div><button class="btn o" id="frLink" style="width:100%;margin-top:12px">Ссылка: добавить меня в друзья</button><button class="btn g" id="frNet" style="width:100%;margin-top:10px">${from === 'fin' ? 'Назад к итогам' : 'Создать стол'}</button><button class="btn o" id="frX" style="width:100%;margin-top:10px">Закрыть</button></div>`, 'fr');
     $('#frNet').onclick = () => from === 'fin' ? back() : modeM('net'); $('#frX').onclick = back; bind(d, tb);
+    $('#frLink').onclick = async () => {
+      const r = await Acct.social('mylink'); if (!r || !r.code) return toast('Не удалось создать ссылку');
+      const url = TG_LINK + '?startapp=f_' + r.code, text = 'Добавь меня в друзья в Бур-козле: ';
+      tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text)));
+    };
   };
   if (data) return draw(data, tab);
   openM('<div class="sheet frs"><h2 class="gold">Друзья</h2><p class="hint" style="text-align:center;margin:24px 0">Загрузка…</p></div>', 'fr0');
@@ -612,7 +630,7 @@ function rulesM() {
 // ---------- запуск ----------
 $('#meBtn').onclick = profileM;
 ['#bTour', '#bShop', '#bDaily', '#bTop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
-$('#bInv').onclick = () => tgInvite(); $('#lbFr').hidden = !Acct.on(); $('#lbFr').onclick = () => friendsM();
+$('#bInv').onclick = () => tgInvite(); $('#lbFr').onclick = () => friendsM();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
 $$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
@@ -621,14 +639,23 @@ $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname);
 tg(w => w.BackButton.onClick(() => { if (!$('#md').firstChild && S) { if (S.role === 'local' || $('#gw').hidden === false) gameMenuM(); else $('#lbBack').click(); } else if ($('#md').firstChild) closeM(); else $('#jmenu').click(); }));
 function route() {
   if (!/^#r=/.test(location.hash) && tgStart() && !S && !route.tg) { route.tg = 1; location.hash = '#r=' + tgStart(); return; }
+  const fc = tgFriend();
+  if (fc && !route.fr && !/^#r=/.test(location.hash)) {
+    route.fr = 1; scr('home'); homeUI();
+    (Acct.ready || Promise.resolve()).then(() => Acct.social('befriend', null, fc.slice(0), { code: fc })).then(r => {
+      if (r && r.ok && r.friend) { toast('Вы теперь друзья с ' + cleanName(r.friend.name)); friendsM('friends', r); } else toast('Ссылка не сработала');
+    });
+    return;
+  }
   const m = /^#r=([A-Za-z0-9]{3,8})$/.exec(location.hash);
-  if (m && (!S || S.code !== m[1].toUpperCase())) { if (S) endSession(); scr('join'); $('#jc').textContent = m[1].toUpperCase(); $('#jm').textContent = ''; const r = ss.get('bk_room'); if (r && r.role === 'g' && r.code === m[1].toUpperCase()) startGuest(r.code); }
+  // по ссылке садимся за стол сразу, без экрана подтверждения
+  if (m && (!S || S.code !== m[1].toUpperCase())) { if (S) endSession(); startGuest(m[1].toUpperCase()); }
   else if (!m && !S) { scr('home'); homeUI(); }
 }
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.check(); });
 addEventListener('pageshow', () => Net.check()); addEventListener('online', () => Net.check()); addEventListener('focus', () => Net.check());
-fit(); route(); homeUI(); Acct.sync();
+Acct.ready = Acct.sync(); fit(); route(); homeUI();
 document.addEventListener('contextmenu', e => e.preventDefault());
 window.__bk = { get S() { return S; }, startLocal };
 })();

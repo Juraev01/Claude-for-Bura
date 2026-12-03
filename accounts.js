@@ -69,6 +69,15 @@ module.exports = function (dir) {
     removeFriend(uid, id) { const a = ensure(uid); if (!a) return; a.friends = a.friends.filter(x => x !== id); save(); },
     hideRecent(uid, id) { const a = ensure(uid); if (!a) return; a.recent = a.recent.filter(r => r.id !== id); save(); },
     isFriend(uid, id) { const a = ensure(uid); return !!(a && a.friends.includes(id)); },
+    // личная ссылка «добавь меня в друзья»: непрозрачный код, а не Telegram-ID
+    fcode(uid) { const a = ensure(uid); if (!a) return null; if (!a.fc) { a.fc = crypto.randomBytes(6).toString('hex'); save(); } return a.fc; },
+    befriend(uid, code) {
+      const a = ensure(uid); if (!a || typeof code !== 'string' || !/^[a-f0-9]{12}$/.test(code)) return null;
+      const oid = Object.keys(db).find(k => db[k].fc === code); if (!oid || oid === uid) return null;
+      const b = ensure(oid); if (a.friends.length >= 100 || b.friends.length >= 100) return null;
+      if (!a.friends.includes(oid)) a.friends.push(oid); if (!b.friends.includes(uid)) b.friends.push(uid);
+      a.recent = a.recent.filter(r => r.id !== oid); b.recent = b.recent.filter(r => r.id !== uid); save(); return info(oid);
+    },
     info, exists: id => !!db[id],
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
     sync(user, profile, rev) {

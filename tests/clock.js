@@ -7,13 +7,14 @@ const { chromium } = require('playwright'); const BASE = 'http://localhost:3111'
   await host.evaluate(() => document.querySelector('#bFriends').click()); await host.waitForTimeout(200); await host.click('#md [data-m=duel]');
   await host.waitForFunction(() => /^[A-Z0-9]{5}$/.test(document.querySelector('#lbC').textContent), null, { timeout: 8000 });
   const code = await host.textContent('#lbC');
-  const g = await mk('guest'); await g.goto(`${BASE}/?fast#r=${code}`); await g.reload(); await g.click('#jgo').catch(() => { }); await g.waitForTimeout(800);
-  await host.click('#lbCfg [data-k=thr][data-v="6"]'); await host.click('#lbCfg [data-k=clock][data-v="300"]'); await host.click('#lbCfg [data-k=redeal][data-v=false]'); await host.waitForTimeout(500);
+  await host.click('#lbCfg [data-k=thr][data-v="6"]'); await host.click('#lbCfg [data-k=clock][data-v="300"]'); await host.click('#lbCfg [data-k=redeal][data-v=false]'); await host.waitForTimeout(300);
+  const g = await mk('guest'); await g.goto(`${BASE}/?fast#r=${code}`); await g.reload(); await g.waitForTimeout(900);
   await host.screenshot({ path: '/tmp/claude-0/shots/cfg_host.png' }); await g.screenshot({ path: '/tmp/claude-0/shots/cfg_guest.png' });
   const gc = await g.evaluate(() => JSON.stringify(__bk.S.cfg)); if (gc !== '{"thr":6,"redeal":false,"clock":300}') bad.push('guest cfg ' + gc);
   const dis = await g.evaluate(() => [...document.querySelectorAll('#lbCfg button')].every(b => b.disabled)); if (!dis) bad.push('guest can edit cfg');
   // короткие часы для проверки вылета
-  await host.evaluate(() => { __bk.S.cfg.clock = 4; }); await host.click('#lbGo'); await host.waitForTimeout(1500);
+  const cdTxt = await g.textContent('#lbH'); if (!/через/.test(cdTxt)) bad.push('guest sees no countdown: ' + cdTxt);
+  await host.evaluate(() => { __bk.S.cfg.clock = 4; }); await host.waitForFunction(() => __bk.S.started, null, { timeout: 8000 }).catch(() => bad.push('no auto start')); await host.waitForTimeout(1500);
   const thr = await host.evaluate(() => __bk.S.V.thr); if (thr !== 6) bad.push('thr ' + thr);
   const hasClk = await host.evaluate(() => !!document.querySelector('#gw .ck')); if (!hasClk) bad.push('no clock chip');
   await host.waitForTimeout(800); await host.screenshot({ path: '/tmp/claude-0/shots/cfg_game.png' });

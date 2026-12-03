@@ -14,7 +14,7 @@ const BASE = 'http://localhost:3111';
   const ctxG = await b.newContext({ viewport: { width: 390, height: 844 } }), g = await ctxG.newPage();
   g.on('pageerror', e => bad.push('guest ' + e.message));
   await g.goto(`${BASE}/?fast#r=${code}`); await g.evaluate(() => localStorage.setItem('bk_pf', JSON.stringify({ name: 'Друг', ava: 'g:2', st: {} }))); await g.reload();
-  await g.click('#jgo');
+  await g.waitForTimeout(600);
   await g.waitForTimeout(2500);
   await ctxH.setOffline(false); await host.waitForTimeout(6000);
   const seats = await host.$$eval('#lbS .seat .nm', e => e.map(x => x.textContent)); console.log('seats', seats);

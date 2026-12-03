@@ -25,6 +25,12 @@ const post = async (u, b) => { const r = await fetch('http://localhost:3114' + u
   ok(sent.some(m => String(m.chat_id) === '1002' && JSON.stringify(m).includes('startapp=' + code)), 'bot invite delivered with room link');
   [, s] = await post('/api/social', { initData: B, op: 'invite', id: '1001', code }); ok(s.ok === false, 'cannot invite non-friend');
   [, s] = await post('/api/social', { initData: A, op: 'invite', id: '1002', code: 'ZZZZZ' }); ok(s.ok === false, 'invite needs live room');
+  // личная ссылка: взаимное добавление без «Недавних»
+  [, s] = await post('/api/social', { initData: C, op: 'mylink' }); ok(/^[a-f0-9]{12}$/.test(s.code || ''), 'mylink code'); const fc = s.code;
+  [, s] = await post('/api/social', { initData: B, op: 'befriend', code: fc }); ok(s.ok && s.friend && s.friend.name === 'Чужой' && s.friends.some(f => f.id === '1003'), 'befriend by link');
+  [, s] = await post('/api/social', { initData: C, op: 'list' }); ok(s.friends.some(f => f.id === '1002'), 'link friendship is mutual');
+  [, s] = await post('/api/social', { initData: C, op: 'befriend', code: fc }); ok(s.ok === false, 'cannot befriend self');
+  [, s] = await post('/api/social', { initData: B, op: 'befriend', code: 'deadbeefdead' }); ok(s.ok === false, 'bad code rejected');
   ok((await post('/api/social', { initData: 'x', op: 'list' }))[0] === 401, 'forged rejected');
   [, s] = await post('/api/social', { initData: A, op: 'remove', id: '1002' }); ok(s.friends.length === 0, 'remove');
   console.log('PROBLEMS', bad); wa.close(); wb.close(); srv.kill(); tgapi.close(); process.exit(bad.length ? 1 : 0);
