@@ -531,7 +531,7 @@ function gotView(v) {
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
   render(v, sweep);
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 30 : 5) : (won ? bx : 2); S.reward = stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); S.reward = stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
 }
 const trickId = v => v.round + ':' + v.tk.reduce((a, b) => a + b, 0);
 function panel(s, pos, v) {
@@ -669,7 +669,7 @@ function growM(back) {
   <table class="tbl"><tr><th>Режим</th><th>Победа</th><th>Поражение</th></tr><tr><td>Дуэль 1×1</td><td>+1</td><td>−1</td></tr><tr><td>Втроём</td><td>+3</td><td>−1 каждому</td></tr><tr><td>Парами 2×2</td><td>+2 каждому</td><td>−2 каждому</td></tr></table>
   <p>Короны не уходят ниже нуля. Выход из партии, сдача и вылет по времени считаются поражением.</p>
   <h4>Опыт и уровень</h4>
-  <table class="tbl"><tr><th>Игра</th><th>Победа</th><th>Поражение</th></tr><tr><td>С живыми игроками</td><td>+30</td><td>+5</td></tr><tr><td>С ботами</td><td>+5…15</td><td>+2</td></tr></table><p>Опыт за победу над ботом зависит от их сложности: лёгкий +5, обычный +10, мастер +15.</p>
+  <table class="tbl"><tr><th>Игра</th><th>Победа</th><th>Поражение</th></tr><tr><td>С живыми игроками</td><td>+20</td><td>+5</td></tr><tr><td>С ботами</td><td>+5…15</td><td>+2</td></tr></table><p>Опыт за победу над ботом зависит от их сложности: лёгкий +5, обычный +10, мастер +15.</p>
   <p>Чем выше уровень, тем больше опыта нужно до следующего:</p>
   <table class="tbl"><tr><th>Уровень</th><th>Всего опыта</th></tr>${L}</table>
   <p>Звания: Новичок (1–2), Игрок (3–5), Мастер (6–9), Гроссмейстер (10 и выше).</p>
