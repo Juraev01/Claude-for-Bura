@@ -90,7 +90,7 @@ function homeUI() {
   sceneUI();
   $('#meAv').innerHTML = avH(P.ava) + `<span class="lv">${lvl()}</span>`;
   $('#meN').textContent = P.name; $('#meR').textContent = rankOf();
-  $('#meT').innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#f6e3a2"><use href="#crw"/></svg>${wins() * 25}`;
+  $('#meT').innerHTML = `<img class="cri" src="ui2/crown_g.webp" alt="">${wins() * 25}`;
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU');
   $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
@@ -355,7 +355,7 @@ function render(v, sweep) {
   const tr = v.tc ? Art.card(v.tc[0], v.tc[1], { tr: 1 }) : '';
   setH($('#tr'), (v.dk > 0 ? `<div class="tcd">${tr}</div><div class="dk">${Art.back()}<div class="cnt">${v.dk}</div></div>` : '') + `<div class="tl">${Art.pip(v.trump)}<span>КОЗЫРЬ</span></div>`);
   $('#live').hidden = !(S && S.role !== 'local');
-  setH($('#inf'), `<b>Партия ${v.round}</b><span>до ${v.thr} штрафных${v.eggs ? ` · <i class="egg">яйца ×${2 ** v.eggs}</i>` : ''}</span>`);
+  setH($('#inf'), `<svg class="arc" viewBox="0 0 234 62"><defs><path id="arcp" d="M 38 33 Q 117 14 196 33"/></defs><text><textPath href="#arcp" startOffset="50%" text-anchor="middle">Партия ${v.round}</textPath></text></svg>${v.eggs ? `<span class="egg">яйца ×${2 ** v.eggs}</span>` : ''}`);
   // стол
   const t = v.trick, tid = trickId(v);
   let ph = '';
@@ -427,10 +427,10 @@ $('#act').onclick = () => {
 function entName(e, v) { const ss = S.mode === 'teams' ? [e, e + 2] : [e]; return ss.map(nm).join(' + '); }
 function summary(v) {
   const m = $('#md'); if (m.dataset.k === 'sum' && m.dataset.r === String(v.round) + ':' + v.phase) { updReady(); return; }
-  const sm = v.sum; const rows = sm.ents.map(e => { const i = S.mode === 'teams' ? e : e; return `<tr><td>${esc(entName(e, v))}</td><td>${sm.P[e]}</td><td>${sm.egg ? '—' : '+' + sm.add[e]}</td><td><b>${sm.pen[S.mode === 'teams' ? e : e]}</b></td></tr>`; }).join('');
+  const sm = v.sum; const rows = sm.ents.map(e => `<div class="sr"><div class="srn">${esc(entName(e, v))}</div><div class="src"><div><i>Очки</i><b>${sm.P[e]}</b></div><div><i>Штраф</i><b>${sm.egg ? '—' : '+' + sm.add[e]}</b></div><div class="tot"><i>Всего</i><b>${sm.pen[e]}</b></div></div></div>`).join('');
   const notes = (sm.egg ? `<p style="text-align:center;color:var(--gold2)">Яйца! Штрафы следующей партии ×${2 ** v.eggs}</p>` : '') + (sm.burnt ? '<p style="text-align:center;color:var(--gold2)">Яйца сгорели</p>' : '') + (sm.mult > 1 ? `<p style="text-align:center;color:var(--gold2)">Штраф умножен ×${sm.mult}</p>` : '') + (sm.out.length ? `<p style="text-align:center;color:#f0a0a0">Выбывает: ${sm.out.map(e => esc(nm(e))).join(', ')}</p>` : '');
   const lbl = v.over ? 'Итоги' : 'Дальше';
-  openM(`<div class="sheet"><h2 class="gold">Партия ${v.round}</h2><table class="tbl"><tr><th></th><th>Очки</th><th>Штраф</th><th>Всего</th></tr>${rows}</table>${notes}<button class="btn g" id="nxt" style="width:100%;margin-top:14px">${lbl}</button><div class="hint" id="rdy"></div></div>`, 'sum');
+  openM(`<div class="sheet"><h2 class="gold">Партия ${v.round}</h2><div class="srs">${rows}</div>${notes}<button class="btn g" id="nxt" style="width:100%;margin-top:14px">${lbl}</button><div class="hint" id="rdy"></div></div>`, 'sum');
   m.dataset.r = String(v.round) + ':' + v.phase;
   $('#nxt').onclick = () => { $('#nxt').disabled = true; if (S.role === 'guest') Net.send({ t: 'm', m: { t: 'ready' } }); else { S.ready.add(S.me); checkReady(); updReady(); } };
 }
