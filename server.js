@@ -57,6 +57,24 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
     }, 30000);
   }
+  if (req.method === 'POST' && u.pathname === '/api/social') {
+    if (limited(ip, 'so', 120, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
+      if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
+      const id = String(j.id || ''); let out = { ok: true };
+      if (j.op === 'add') out.ok = Acc.addFriend(user.id, id);
+      else if (j.op === 'remove') Acc.removeFriend(user.id, id);
+      else if (j.op === 'hide') Acc.hideRecent(user.id, id);
+      else if (j.op === 'invite') {
+        const code = String(j.code || '').toUpperCase(), r = rooms.get(code);
+        if (!r || !Acc.isFriend(user.id, id) || limited(user.id, 'inv', 20, 3600e3)) out.ok = false;
+        else if (stopBot && stopBot.invite) stopBot.invite(id, Acc.info(user.id).name, code); else out.ok = false;
+      }
+      Object.assign(out, Acc.social(user.id));
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
+    });
+  }
   if (req.method === 'POST' && u.pathname === '/log') {
     if (limited(ip, 'lg', 20, 3600e3)) { res.writeHead(429); return res.end('slow'); }
     return body(req, res, j => { append(LG, { t: new Date().toISOString(), msg: clip(j.msg, 600), where: clip(j.where, 200), ua: clip(req.headers['user-agent'], 200) }); res.writeHead(200); res.end('ok'); });
@@ -121,21 +139,26 @@ function dropGuest(r, id, gone) {
   send(r.host.ws, { t: 'peer', id, on: false, gone: true });
 }
 
+function meetAll(r) {
+  const ids = [r.huid, ...[...r.guests.values()].map(g => g.uid)].filter(Boolean);
+  for (let i = 0; i < ids.length; i++) for (let k = i + 1; k < ids.length; k++) Acc.meet(ids[i], ids[k]);
+}
 wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   if (limited(ip, 'ws', 40, 60e3)) { ws.close(); return; }
   ws.alive = true; ws.on('pong', () => { ws.alive = true; });
-  let role = null, rc = null, gid = null, cnt = 0, wstart = Date.now();
+  let role = null, rc = null, gid = null, cnt = 0, wstart = Date.now(), uid = null;
   ws.on('message', raw => {
     const now = Date.now(); if (now - wstart > 1000) { wstart = now; cnt = 0; } if (++cnt > 50) return;
     let j; try { j = JSON.parse(raw); } catch (e) { return; }
     if (!j || typeof j !== 'object') return;
     if (j.t === 'ping') return send(ws, { t: 'pong' });
+    if ((j.t === 'create' || j.t === 'join') && !role && j.initData) { const u = require('./accounts').verifyInitData(j.initData, BOT_TOKEN); uid = u ? u.id : null; }
     if (j.t === 'create' && !role) {
       const old = typeof j.code === 'string' && rooms.get(j.code);
       if (old && j.token && old.token === j.token) {
         clearTimeout(old.ht); if (old.host.ws && old.host.ws !== ws) try { old.host.ws.close(); } catch (e) {}
-        old.host.ws = ws; role = 'h'; rc = j.code;
+        old.host.ws = ws; role = 'h'; rc = j.code; if (uid) old.huid = uid;
         send(ws, { t: 'created', code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
         for (const g of old.guests.values()) send(g.ws, { t: 'host', on: true });
         return;
@@ -143,7 +166,7 @@ wss.on('connection', (ws, req) => {
       if (rooms.size > 500) return send(ws, { t: 'err', e: 'busy' });
       const c = code(), token = rnd(12);
       rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null });
-      role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
+      rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
     }
     if (j.t === 'join' && !role) {
       const r = typeof j.code === 'string' && rooms.get(j.code.toUpperCase());
@@ -157,6 +180,7 @@ wss.on('connection', (ws, req) => {
         if (!id) return send(ws, { t: 'err', e: 'full' });
         r.guests.set(id, { ws, token: rnd(12), t: null });
       }
+      if (uid) { r.guests.get(id).uid = uid; meetAll(r); }
       role = 'g'; rc = j.code.toUpperCase(); gid = id;
       send(ws, { t: 'joined', id, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
       return send(r.host.ws, { t: 'peer', id, on: true });

@@ -72,5 +72,9 @@ module.exports = function startBot(opts) {
   })();
   const stop = () => { stopped = true; try { ctl && ctl.abort(); } catch (e) {} };
   stop.notify = text => { for (const id of admins) call('sendMessage', { chat_id: id, text: String(text).slice(0, 3500) }).catch(e => console.log('bot notify:', clean(e.message))); };
+  stop.invite = (toId, fromName, code) => {
+    const link = (process.env.BOT_LINK || 'https://t.me/KozelBuraBot/Bura') + '?startapp=' + encodeURIComponent(code);
+    call('sendMessage', { chat_id: toId, text: '🃏 ' + String(fromName || 'Друг').slice(0, 30) + ' зовёт вас сыграть в Бур-козёл.', reply_markup: { inline_keyboard: [[{ text: '▶️ Сесть за стол', url: link }]] } }).catch(e => console.log('bot invite:', clean(e.message)));
+  };
   return stop;
 };
