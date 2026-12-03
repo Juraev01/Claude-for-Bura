@@ -157,10 +157,10 @@
       this.phase = 'scored';
     }
     // время хода вышло: игрок (или его команда) проигрывает партию целиком
-    forfeit(seat) {
+    forfeit(seat, why) {
       if (this.phase === 'over') return false;
       const teams = this.mode === 'teams', al = this.order(0), losers = teams ? this.seatsOf(seat % 2) : [seat];
-      this.over = { losers, winners: al.filter(s => !losers.includes(s)), why: 'time' };
+      this.over = { losers, winners: al.filter(s => !losers.includes(s)), why: why || 'time' };
       this.trick = null; this.cb = null; this.phase = 'over'; return true;
     }
     nextRound() {

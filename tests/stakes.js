@@ -28,15 +28,15 @@ const last = (w, t) => [...w.msgs].reverse().find(m => m.t === t);
   // 2. реванш, победили боты: ставки возвращаются
   a.send(JSON.stringify({ t: 'escrow' })); await wait(300); a.send(JSON.stringify({ t: 'fin', winners: [] })); await wait(300);
   ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'bots win -> refund');
-  // 3. хозяин закрыл стол до конца: возврат
+  // 3. хозяин ушёл до конца: проигрывает
   a.send(JSON.stringify({ t: 'escrow' })); await wait(300); ok((await bal(A)) === 800, 'escrow again'); a.send(JSON.stringify({ t: 'close' })); await wait(300);
-  ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'room closed -> refund');
+  ok((await bal(A)) === 800 && (await bal(B)) === 1200, 'host leaves mid-game -> guest wins pot: ' + (await bal(A)) + '/' + (await bal(B)));
   // 4. гость вышел посреди игры: теряет право на банк
   const a2 = await conn(); a2.send(JSON.stringify({ t: 'create', initData: A, stake: 100 })); await wait(200); const code2 = last(a2, 'created').code;
   const b2 = await conn(); b2.send(JSON.stringify({ t: 'join', code: code2, initData: B })); await wait(300);
   a2.send(JSON.stringify({ t: 'escrow' })); await wait(300); b2.send(JSON.stringify({ t: 'leave' })); await wait(300);
   a2.send(JSON.stringify({ t: 'fin', winners: ['g1'] })); await wait(300);
-  ok((await bal(A)) === 1000 && (await bal(B)) === 1000, 'leaver forfeits: ' + (await bal(A)) + '/' + (await bal(B)));
+  ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'leaver forfeits: ' + (await bal(A)) + '/' + (await bal(B)));
   // 5. заработок в играх с ботами прибавляется на сервере
   const r5 = await post('/api/profile', { initData: C, profile: { name: 'x', ava: 'g:0', coins: 999999, xp: 0, st: {} }, rev: 1, earn: 120 });
   ok(r5.profile.coins === 170, 'client cannot set coins, only earn: ' + r5.profile.coins);

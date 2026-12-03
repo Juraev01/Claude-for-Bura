@@ -18,6 +18,9 @@ const { chromium } = require('playwright'); const BASE = 'http://localhost:3111'
   const thr = await host.evaluate(() => __bk.S.V.thr); if (thr !== 6) bad.push('thr ' + thr);
   const hasClk = await host.evaluate(() => !!document.querySelector('#gw .ck')); if (!hasClk) bad.push('no clock chip');
   await host.waitForTimeout(800); await host.screenshot({ path: '/tmp/claude-0/shots/cfg_game.png' });
+  // таймер должен идти и у гостя (раньше стоял до следующего хода)
+  const tk = async p => p.evaluate(() => [...document.querySelectorAll('#gw .ck')].map(e => e.textContent).join('|'));
+  const t1 = await tk(g); await g.waitForTimeout(1300); const t2 = await tk(g); if (t1 === t2) bad.push('guest timer frozen ' + t1);
   // никто не ходит: время одного из игроков должно истечь
   await host.waitForFunction(() => __bk.S.V && __bk.S.V.phase === 'over', null, { timeout: 25000 }).catch(() => bad.push('no forfeit'));
   const ov = await host.evaluate(() => JSON.stringify(__bk.S.V.over)); console.log('over', ov); if (!/"why":"time"/.test(ov)) bad.push('over not by time ' + ov);

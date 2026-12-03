@@ -155,7 +155,9 @@ function settle(r, winners) {
 }
 function closeRoom(c, why) {
   const r = rooms.get(c); if (!r) return;
-  clearTimeout(r.ht); refund(r);
+  clearTimeout(r.ht);
+  if (r.pot > 0 && !r.settled && (why === 'host' || why === 'host-left')) settle(r, r.stakers.filter(m => m.pid !== 'h' && !m.gone).map(m => m.pid)); // хозяин ушёл: он проигрывает
+  refund(r);
   for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
   rooms.delete(c);
 }
