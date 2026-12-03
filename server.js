@@ -29,6 +29,7 @@ function body(req, res, cb, max) {
   req.on('data', d => { b += d; if (b.length > (max || 8000) && !dead) { dead = true; res.writeHead(413); res.end(); req.destroy(); } });
   req.on('end', () => { if (dead) return; try { cb(JSON.parse(b)); } catch (e) { res.writeHead(400); res.end('bad'); } });
 }
+const Shop = require('./public/shop.js');
 const Acc = require('./accounts')(DATA), BOT_TOKEN = process.env.BOT_TOKEN || '';
 process.on('SIGTERM', () => { try { Acc.flush(); } catch (e) { } });
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -56,6 +57,15 @@ const server = http.createServer((req, res) => {
       const r = Acc.sync(user, j.profile, j.rev, j.earn);
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
     }, 30000);
+  }
+  if (req.method === 'POST' && u.pathname === '/api/shop') {
+    if (limited(ip, 'shop', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
+      if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
+      const it = Shop.get(String(j.id || '')), out = it && it.price > 0 ? Acc.buy(user.id, it.id, it.price) : { ok: false, why: 'item' };
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
+    });
   }
   if (req.method === 'POST' && u.pathname === '/api/top') {
     if (limited(ip, 'top', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }

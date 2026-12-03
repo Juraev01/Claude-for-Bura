@@ -66,7 +66,7 @@ const Acct = {
     try {
       const earn = P.pend || 0, r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0), earn }) });
       if (!r.ok) return; const j = await r.json(); ls.set('bk_rev', j.rev);
-      P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; P.cr = j.profile.cr || 0; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
+      P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; P.cr = j.profile.cr || 0; P.own = j.profile.own || []; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
       if (this.key(this.body()) !== sentKey) { this.later(); return; }
       const q = j.profile; if (!q || this.key(q) === sentKey) return;
       P.name = q.name; P.ava = q.ava; P.xp = q.xp; P.st = q.st; if (q.dq) P.dq = q.dq; if (q.tg !== undefined) P.tgp = q.tg !== 0; ls.set('bk_pf', P); if (typeof homeUI === 'function') homeUI();
@@ -74,12 +74,19 @@ const Acct = {
   }
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Acct.t) { clearTimeout(Acct.t); Acct.t = null; Acct.sync(true); } });
-document.body.dataset.th = ST.th;
 
 // прогрев картинок: декодируем заранее, чтобы раздача и ходы не лагали
 const AS = { done: new Set(), keep: [], t0: Date.now() };
 function loadImg(u) { return new Promise(res => { if (AS.done.has(u)) return res(); const i = new Image(); i.decoding = 'async'; const f = () => { AS.done.add(u); res(); }; i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).catch(() => { }).then(f); }; i.onerror = f; i.src = u; AS.keep.push(i); }); }
-const tblUrl = t => 'table_' + t + '.webp' + (t === 'samarkand' ? '?v=5' : '');
+const tblUrl = t => { const i = Shop.byTh(t); return i ? i.img : 'table_emerald.webp'; };
+const owns = id => { const it = Shop.get(id); return !it || !it.price || (P.own || []).includes(id); };
+function applyTh(th) {
+  const it = Shop.byTh(th); if (!it || !owns(it.id)) { th = 'emerald'; ST.th = th; }
+  if (!$('#tbi-' + th)) { const im = document.createElement('img'); im.className = 'tbi'; im.id = 'tbi-' + th; im.src = tblUrl(th); im.alt = ''; im.draggable = false; const f = document.querySelector('.tbi'); if (f) f.before(im); else document.body.appendChild(im); }
+  document.body.dataset.th = th;
+}
+function applyBack() { const it = Shop.get(ST.bk || 'b_classic'); Art.setBack(it && owns(it.id) ? it.img : 'cards/back.webp'); }
+applyTh(ST.th); applyBack();
 const assetsCrit = () => [tblUrl(ST && ST.th || 'emerald'), Art.IMGS[Art.IMGS.length - 1], ...['spades', 'hearts', 'diamonds', 'clubs'].map(s => 'cards/pip_' + s + '.webp'), ...Array.from({ length: 12 }, (_, i) => 'ui/av' + i + '.webp'), 'ui/btn_gold.webp', 'ui/btn_dark.webp', 'ui/pill.webp', 'ui/coin.webp', 'ui/card_icon.webp', 'ui2/tag.webp', 'ui2/cnt.webp', ...Art.IMGS];
 const assetsOK = () => Date.now() - AS.t0 > 20000 || assetsCrit().every(u => AS.done.has(u));
 (function warm() {
@@ -173,6 +180,38 @@ function dqGame(won) {
   if (!real) return;
   if (won) dqEv('winreal', 1);
   if (Acct.on() && S.code) Acct.social('tbl', null, S.code).then(r => { if (r && r.fr) dqEv('friend', 1); });
+}
+// ---------- магазин ----------
+const fmtN = n => n.toLocaleString('ru-RU');
+function shopM(tab) {
+  tab = tab === 'tables' ? 'tables' : 'backs';
+  const list = tab === 'backs' ? Shop.BACKS : Shop.TABLES, isEq = it => tab === 'backs' ? (ST.bk || 'b_classic') === it.id : ST.th === it.th;
+  const card = it => {
+    const own = owns(it.id), eq = own && isEq(it);
+    const btn = eq ? '<button class="btn g" disabled>Выбрано</button>' : own ? `<button class="btn o" data-a="eq" data-id="${it.id}">Надеть</button>` : `<button class="btn g${P.coins < it.price ? ' poor' : ''}" data-a="buy" data-id="${it.id}">${CI}${fmtN(it.price)}</button>`;
+    return `<div class="shi${eq ? ' on' : ''}"><div class="shp ${tab}"><img src="${it.img}" alt="" draggable="false" loading="lazy"></div><b>${it.name}</b>${btn}</div>`;
+  };
+  const h = `<div class="sheet shop"><h2 class="gold">Магазин</h2><div class="shb"><span class="coins">${CI}<span>${fmtN(P.coins)}</span></span></div><div class="tabs2"><button data-t="backs" class="${tab === 'backs' ? 'on' : ''}">Рубашки карт</button><button data-t="tables" class="${tab === 'tables' ? 'on' : ''}">Столы</button></div><div class="shg">${list.map(card).join('')}</div>${Acct.on() ? '' : '<p class="hint" style="text-align:center;margin:8px 0 0">Покупки доступны в Telegram.</p>'}<p class="hint" style="text-align:center;margin:8px 0 0">Покупки только за игровые монеты. Это украшения: они не влияют на игру.</p><button class="btn o" id="shX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
+  if ($('#md').dataset.k === 'shop' && $('#md .modal')) { const sc = $('#md .shop').scrollTop; $('#md .modal').innerHTML = h; $('#md .shop').scrollTop = sc; } else openM(h, 'shop');
+  $$('#md .tabs2 button').forEach(b => b.onclick = () => { if (b.dataset.t !== tab) shopM(b.dataset.t); });
+  $('#shX').onclick = closeM;
+  $$('#md .shi button[data-a]').forEach(b => b.onclick = () => {
+    const it = Shop.get(b.dataset.id); if (!it) return;
+    if (b.dataset.a === 'eq') { if (tab === 'backs') { ST.bk = it.id; savS(); applyBack(); } else { ST.th = it.th; applyTh(it.th); savS(); } return shopM(tab); }
+    if (!Acct.on()) return toast('Покупки доступны в Telegram');
+    if (P.coins < it.price) return toast('Не хватает монет: нужно ' + fmtN(it.price));
+    openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Купить?</h2><p style="margin:0 0 6px;font-size:17px"><b>${it.name}</b></p><p class="hint" style="margin:0 0 14px">${tab === 'backs' ? 'Рубашка карт' : 'Стол'} за ${CI}${fmtN(it.price)}</p><button class="btn g" id="byY" style="width:100%">Купить</button><button class="btn o" id="byN" style="width:100%;margin-top:10px">Отмена</button></div>`, 'buy');
+    $('#byN').onclick = () => shopM(tab);
+    $('#byY').onclick = async () => {
+      $('#byY').disabled = true; let r = null;
+      try { const x = await fetch('/api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, id: it.id }) }); r = x.ok ? await x.json() : null; } catch (e) { }
+      if (!r) { toast('Нет связи с сервером'); return shopM(tab); }
+      if (!r.ok) { toast(r.why === 'coins' ? 'Не хватает монет' : r.why === 'owned' ? 'Уже куплено' : 'Не удалось купить'); return shopM(tab); }
+      P.own = r.own; P.coins = r.coins + (P.pend || 0); ls.set('bk_pf', P);
+      if (tab === 'backs') { ST.bk = it.id; savS(); applyBack(); } else { ST.th = it.th; applyTh(it.th); savS(); }
+      const ce = $('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU'); toast('Куплено: ' + it.name); shopM(tab);
+    };
+  });
 }
 // ---------- топ игроков ----------
 async function topM() {
@@ -688,14 +727,14 @@ function profileM() {
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
-  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${[['emerald', 'Изумруд', '#1c7c63'], ['royal', 'Лазурит', '#2a559f'], ['ruby', 'Рубин', '#9b2b3e'], ['samarkand', 'Самарканд', '#1f8e99']].map(t => `<button data-t="${t[0]}" class="${ST.th === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${Shop.TABLES.filter(t => owns(t.id)).map(t => `<button data-t="${t.th}" class="${ST.th === t.th ? 'on' : ''}">${t.name}</button>`).join('')}</div>
   ${TG ? `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="tgPic" ${P.tgp !== false ? 'checked' : ''}> Показывать моё фото из Telegram</label><p class="hint" style="text-align:left;margin:4px 0 0">Если выключить, вместо фото будет выбранный самоцвет. Фото видят другие игроки за столом и в рейтинге.</p>` : ''}<label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <label>Игра до штрафных очков</label><select id="thr">${[6, 8, 12].map(x => `<option${ST.thr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rd" ${ST.redeal ? 'checked' : ''}> Пересдача, если на раздаче есть комбинация</label>
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
   $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
-  $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; document.body.dataset.th = ST.th; savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; applyTh(ST.th); savS(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
   const tgc = $('#tgPic'); if (tgc) tgc.onchange = () => { P.tgp = tgc.checked; savP(); homeUI(); };
   $('#ok').onclick = () => { ST.thr = +$('#thr').value; ST.redeal = $('#rd').checked; savS(); closeM(); };
 }
@@ -790,10 +829,11 @@ $('#sur').onclick = surrenderM;
 $('#meBtn').onclick = profileM;
 $('#bDaily').onclick = dailyM;
 $('#bTop').onclick = topM;
-['#bTour', '#bShop', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
+$('#bShop').onclick = () => shopM();
+['#bTour', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
 $('#bInv').onclick = () => tgInvite(); $('#lbFr').onclick = () => friendsM();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
-$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'league' || t === 'shop') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
+$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'shop') shopM(); else if (t === 'league') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };

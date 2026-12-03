@@ -36,7 +36,7 @@ function cleanProfile(p) {
 }
 // Слияние при расхождении: прогресс никогда не теряется (берём максимум), имя и аватар — с сервера.
 function merge(srv, cli) {
-  const out = { tg: cli.tg, v: 2, cr: srv.cr || 0, name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
+  const out = { tg: cli.tg, v: 2, cr: srv.cr || 0, own: srv.own || [], name: srv.name, ava: srv.ava, coins: Math.max(srv.coins, cli.coins), xp: Math.max(srv.xp, cli.xp), st: {} };
   const dq = [srv.dq, cli.dq].filter(Boolean).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b.c.reduce((x, y) => x + y, 0) + b.s) - (a.c.reduce((x, y) => x + y, 0) + a.s)))[0]; if (dq) out.dq = dq;
   for (const m of new Set([...Object.keys(srv.st), ...Object.keys(cli.st)])) {
     const a = srv.st[m] || { g: 0, w: 0 }, b = cli.st[m] || { g: 0, w: 0 };
@@ -99,18 +99,24 @@ module.exports = function (dir) {
     // rev — версия, которую клиент видел в прошлый раз (0 — новое устройство)
     coins: id => (db[id] ? db[id].profile.coins : null),
     addCrowns(id, d) { const a = db[id]; if (!a) return null; a.profile.cr = Math.max(0, Math.min(1e9, (a.profile.cr || 0) + Math.floor(d))); save(); return a.profile.cr; },
+    buy(uid, id, price) {
+      const a = db[uid]; if (!a) return { ok: false, why: 'auth' }; const own = a.profile.own = a.profile.own || [];
+      if (own.includes(id)) return { ok: false, why: 'owned' };
+      if (a.profile.coins < price) return { ok: false, why: 'coins' };
+      a.profile.coins -= price; own.push(id); save(); return { ok: true, coins: a.profile.coins, own };
+    },
     addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = Math.min(cli.coins, 20000); if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = Math.min(cli.coins, 20000); if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
       if ((a.profile.v || 1) < 2) { a.profile.xp = 0; a.profile.cr = 0; a.profile.v = 2; } // рейтинг и уровни пересчитаны: старт с нуля
-      if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0;
+      if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0, own = a.profile.own || [];
       a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
       // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
       const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
-      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins, cr, v: 2 }; a.rev++; }
-      else if (profile) { a.profile = { ...merge(a.profile, cli), coins, cr, v: 2 }; a.rev++; }
+      if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins, cr, own, v: 2 }; a.rev++; }
+      else if (profile) { a.profile = { ...merge(a.profile, cli), coins, cr, own, v: 2 }; a.rev++; }
       save(); return { profile: a.profile, rev: a.rev };
     }
   };

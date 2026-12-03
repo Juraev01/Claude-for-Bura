@@ -69,7 +69,7 @@
     '0-5': 'cards/queen_spades.webp', '1-5': 'cards/queen_hearts.webp', '2-5': 'cards/queen_diamonds.webp', '3-5': 'cards/queen_clubs.webp'
   };
   const KX = 3.333, KS = 0.9333;           // карта 2:3 в слоте 5:7: ширина 93.3 по центру
-  const BACKIMG = 'cards/back.webp';
+  let BACKIMG = 'cards/back.webp';
   const PIPS_IMG = ['spades', 'hearts', 'diamonds', 'clubs'];
   const pipImg = (s, cls) => `<img class="pimg${cls ? ' ' + cls : ''}" src="cards/pip_${PIPS_IMG[s]}.webp" alt="" draggable="false">`;
   try { Object.values(CARDIMG).concat(BACKIMG).forEach(u => { const i = new Image(); i.src = u; }); } catch (e) {}
@@ -105,5 +105,7 @@
   const CR = ['s0', 's1', 's2', 's3', 'st8', 'crw', 'mn', 's0', 's1', 's2', 's3', 'st8'];
   const crest = n => `<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><use href="#${CR[n % CR.length]}"/></svg>`;
   const suit = (s, z) => `<svg class="su${isRed(s) ? ' red' : ''}" viewBox="0 0 24 24" width="${z || 20}" height="${z || 20}" aria-hidden="true"><use href="#s${s}"/></svg>`;
-  root.Art = { IMGS: Object.values(CARDIMG).concat(BACKIMG), pip: pipImg, DEFS: DEFS.replace('</defs></svg>', OUT + '</defs></svg>'), card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
+  const IMGS = Object.values(CARDIMG).concat(BACKIMG);
+  const setBack = u => { if (!u || u === BACKIMG) return; BACKIMG = u; IMGS[IMGS.length - 1] = u; try { const i = new Image(); i.src = u; } catch (e) {} };
+  root.Art = { setBack, IMGS, pip: pipImg, DEFS: DEFS.replace('</defs></svg>', OUT + '</defs></svg>'), card, back, suit, crest, NCR: CR.length, SU, RL, isRed };
 })(window);
