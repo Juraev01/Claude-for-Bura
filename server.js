@@ -39,7 +39,7 @@ const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress 
 const fileCache = new Map();
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), ip = ipOf(req);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (u.pathname === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok ' + rooms.size); }
   if (req.method === 'POST' && u.pathname === '/feedback') {
     if (limited(ip, 'fb', 6, 3600e3)) { res.writeHead(429); return res.end('slow'); }
@@ -183,17 +183,20 @@ function escrow(r) {
   r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; return { ok: true, pot: r.pot };
 }
 // ---- короны: только в играх, где за столом не меньше двух живых игроков ----
+const MIN_RATED_MS = process.env.RATED_MIN_MS !== undefined ? +process.env.RATED_MIN_MS : 45e3, MAX_RATED_PER_H = 12;
 const CR_WIN = { duel: 1, ffa: 3, teams: 2 }, CR_LOSE = { duel: 1, ffa: 1, teams: 2 };
 function crownNotify(r, m, d) { const b0 = Acc.addCrowns(m.uid, 0), cr = Acc.addCrowns(m.uid, d); d = cr - b0; const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, { t: 'cr', cr, d }); }
 function gameStart(r, j) {
-  r.game = null; if (!CR_WIN[j.mode] || !Array.isArray(j.players)) return;
+  r.game = null; r.gt0 = Date.now(); if (!CR_WIN[j.mode] || !Array.isArray(j.players)) return;
   const pl = [...new Set(j.players.filter(x => typeof x === 'string'))].slice(0, 4).map(pid => ({ pid, uid: pid === 'h' ? r.huid : (r.guests.get(pid) || {}).uid })).filter(m => m.uid && Acc.exists(m.uid));
   if (pl.length >= 2 && typeof j.gid === 'string') r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false };
 }
 function gameFin(r, j) {
   const g = r.game; if (!g || g.done || g.gid !== j.gid || !Array.isArray(j.winners)) return; g.done = true;
   const W = new Set(j.winners.filter(x => typeof x === 'string'));
-  for (const m of g.pl) crownNotify(r, m, W.has(m.pid) ? CR_WIN[g.mode] : -CR_LOSE[g.mode]);
+  // защита рейтинга: слишком быстрая партия и слишком частые рейтинговые партии короны не меняют
+  if (Date.now() - (r.gt0 || 0) < MIN_RATED_MS) return;
+  for (const m of g.pl) { if (limited(m.uid, 'cg', MAX_RATED_PER_H, 3600e3)) continue; crownNotify(r, m, W.has(m.pid) ? CR_WIN[g.mode] : -CR_LOSE[g.mode]); }
 }
 function settle(r, winners) {
   if (!r.pot || r.settled) return; r.settled = true;

@@ -4,7 +4,7 @@ const TOKEN = '123:CRTOKEN', DIR = '/tmp/cr_test_data'; fs.rmSync(DIR, { recursi
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
 const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
-const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3122', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
+const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3122', RATED_MIN_MS: '0', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const post = async (u, b) => { const r = await fetch('http://localhost:3122' + u, { method: 'POST', body: JSON.stringify(b) }); return r.ok ? r.json() : null; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const conn = () => new Promise(r => { const w = new WS('ws://localhost:3122'); w.msgs = []; w.on('message', m => w.msgs.push(JSON.parse(m))); w.on('open', () => r(w)); });

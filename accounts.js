@@ -45,6 +45,25 @@ function merge(srv, cli) {
   return out;
 }
 
+// Бюджет начислений: сервер не верит заявкам приложения на любые суммы. Копится со временем,
+// предел — скорость честной игры (≈ одна партия с ботами в минуту: до 70 монет, 20 опыта).
+const BUD = { coins: [70, 2000], xp: [20, 400], g: [1, 20] }; // [прирост в минуту, потолок]
+function refill(b, now) {
+  const dt = Math.max(0, Math.min(now - ((b && b.t) || now), 7 * 864e5)) / 60e3, o = { t: now };
+  for (const k in BUD) o[k] = Math.min(BUD[k][1], ((b && typeof b[k] === 'number') ? b[k] : BUD[k][1]) + dt * BUD[k][0]);
+  return o;
+}
+// ограничить заявку клиента бюджетом; вернуть допустимое
+function clampCli(srv, cli, earn, bud) {
+  const e = Math.min(num(earn, 0), Math.floor(bud.coins)); bud.coins -= e;
+  const dx = Math.max(0, Math.min(cli.xp - srv.xp, Math.floor(bud.xp))); bud.xp -= dx; cli.xp = srv.xp + dx;
+  for (const m of Object.keys(cli.st)) {
+    const a = srv.st[m] || { g: 0, w: 0 }, b = cli.st[m], dg = Math.max(0, Math.min(b.g - a.g, Math.floor(bud.g)));
+    bud.g -= dg; b.g = a.g + dg; b.w = Math.min(b.g, a.w + Math.min(Math.max(0, b.w - a.w), dg));
+  }
+  return e;
+}
+
 module.exports = function (dir) {
   const file = path.join(dir, 'accounts.json'); let db = {}, timer = null;
   try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { db = {}; }
@@ -112,12 +131,13 @@ module.exports = function (dir) {
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = Math.min(cli.coins, 20000); if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = Math.min(cli.coins, 5000); cli.xp = Math.min(cli.xp, 1500); for (const m in cli.st) { cli.st[m].g = Math.min(cli.st[m].g, 300); cli.st[m].w = Math.min(cli.st[m].w, cli.st[m].g); } if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
       if ((a.profile.v || 1) < 2) { a.profile.xp = 0; a.profile.cr = 0; a.profile.v = 2; } // рейтинг и уровни пересчитаны: старт с нуля
       if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0, own = a.profile.own || [];
       a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
       // монеты ведёт сервер (ставки); клиент присылает только заработанное в играх с ботами
-      const coins = Math.min(1e9, a.profile.coins + Math.min(num(earn, 0), 5000));
+      const bud = refill(a.bud, now), got = profile ? clampCli(a.profile, cli, earn, bud) : 0; a.bud = bud;
+      const coins = Math.min(1e9, a.profile.coins + got);
       if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins, cr, own, v: 2 }; a.rev++; }
       else if (profile) { a.profile = { ...merge(a.profile, cli), coins, cr, own, v: 2 }; a.rev++; }
       save(); return { profile: a.profile, rev: a.rev };
