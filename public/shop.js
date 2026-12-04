@@ -15,7 +15,17 @@
     { id: 'b_crown', tier: 'r', name: 'Золотая корона', price: 70000, img: 'shop/b_e4.webp' },
     { id: 'b_filig', tier: 'r', name: 'Золотая филигрань', price: 80000, img: 'shop/b_e5.webp' },
     { id: 'b_pearl', tier: 'r', name: 'Перламутр', price: 90000, img: 'shop/b_e7.webp' },
-    { id: 'b_royal', tier: 'r', name: 'Бриллиантовый пейсли', price: 100000, img: 'shop/b_e6.webp' }
+    { id: 'b_royal', tier: 'r', name: 'Бриллиантовый пейсли', price: 100000, img: 'shop/b_e6.webp' },
+    { id: 'b_p1', tier: 's', name: 'Красная решётка', price: 1500, img: 'shop/b_p1.webp' },
+    { id: 'b_p2', tier: 's', name: 'Синий ромб', price: 1500, img: 'shop/b_p2.webp' },
+    { id: 'b_p3', tier: 's', name: 'Зелёный лист', price: 2000, img: 'shop/b_p3.webp' },
+    { id: 'b_p4', tier: 's', name: 'Чёрная классика', price: 2000, img: 'shop/b_p4.webp' },
+    { id: 'b_p5', tier: 's', name: 'Бордовые полосы', price: 2500, img: 'shop/b_p5.webp' },
+    { id: 'b_p6', tier: 's', name: 'Бирюзовые волны', price: 2500, img: 'shop/b_p6.webp' },
+    { id: 'b_p7', tier: 's', name: 'Графит', price: 3000, img: 'shop/b_p7.webp' },
+    { id: 'b_p8', tier: 's', name: 'Гранат', price: 3500, img: 'shop/b_p8.webp' },
+    { id: 'b_p9', tier: 's', name: 'Слива', price: 3500, img: 'shop/b_p9.webp' },
+    { id: 'b_p10', tier: 's', name: 'Песок', price: 4000, img: 'shop/b_p10.webp' }
   ];
 
   const TABLES = [
