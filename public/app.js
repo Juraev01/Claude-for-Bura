@@ -802,7 +802,7 @@ function profileM() {
 }
 function settingsM() {
   const live = S && S.role !== 'local' && S.role !== 'host' ? true : false;
-  openM(`<div class="sheet"><h2 class="gold">Настройки</h2><label>Стол</label><div class="sw" id="sw2">${Shop.TABLES.filter(t => owns(t.id)).map(t => `<button data-t="${t.th}" class="${ST.th === t.th ? 'on' : ''}">${t.name}</button>`).join('')}</div>
+  openM(`<div class="sheet"><h2 class="gold">Настройки</h2>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="lkc" ${ST.lk !== false ? 'checked' : ''}> Оформление стола и карт от хозяина</label><p class="hint" style="text-align:left;margin:4px 0 0">В онлайн-игре вы видите стол и рубашку карт хозяина. Если выключить, у вас всегда стандартный стол и стандартная рубашка.</p>
   <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="rxc" ${ST.rxOff ? '' : 'checked'}> Показывать реакции игроков</label><p class="hint" style="text-align:left;margin:4px 0 0">Чтобы скрыть реакции одного игрока, удерживайте его аватар за столом.</p>
   ${TG ? `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="tgPic" ${P.tgp !== false ? 'checked' : ''}> Показывать моё фото из Telegram</label><p class="hint" style="text-align:left;margin:4px 0 0">Если выключить, вместо фото будет выбранный самоцвет. Фото видят другие игроки за столом и в рейтинге.</p>` : ''}<label>Бот</label><div class="sw" id="lvs">${[['easy', 'Лёгкий'], ['normal', 'Обычный'], ['master', 'Мастер']].map(t => `<button data-l="${t[0]}" class="${ST.lv === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
@@ -811,7 +811,6 @@ function settingsM() {
   <p class="hint" style="text-align:left">Правила игры применяются со следующей новой игры. В онлайне их задаёт хозяин комнаты.</p><p class="hint" style="margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Конфиденциальность</a> · <a href="terms.html" target="_blank" rel="noopener">Условия</a></p><button class="btn o" id="fbk" style="width:100%;margin-top:10px">Оставить отзыв</button><button class="btn g" id="ok" style="width:100%;margin-top:10px">Готово</button></div>`, 'set');
   $('#fbk').onclick = feedbackM;
   $('#lvs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lv = b.dataset.l; savS(); $$('#lvs button').forEach(x => x.classList.toggle('on', x === b)); };
-  $('#sw2').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.th = b.dataset.t; savS(); ownLook(); sendLook(); $$('#sw2 button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#rxc').onchange = e => { ST.rxOff = !e.target.checked; savS(); };
   $('#lkc').onchange = e => { ST.lk = e.target.checked; savS(); lookApply(); };
   const tgc = $('#tgPic'); if (tgc) tgc.onchange = () => { P.tgp = tgc.checked; savP(); homeUI(); };
