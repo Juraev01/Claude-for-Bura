@@ -347,7 +347,14 @@ function payAdmin(cmd, a) {
     return L.length ? L.map(r => new Date(r.t).toISOString().slice(0, 16) + ' ' + r.uid + ' ' + r.item + ' ⭐' + r.stars + ' ' + r.status + (c ? '\n' + r.charge : '')).join('\n') : 'Платежей не найдено';
   }
   if (cmd === 'give') {
-    const it = Shop.get(a[1] || ''); if (!a[0] || !it) return 'Формат: /give <id игрока> <код товара>';
+    if (a[0] && a[1] === 'all') { // все платные рубашки и столы разом (для проверки владельцем); в журнал одна строка
+      const ids = Shop.BACKS.concat(Shop.TABLES).filter(x => x.price > 0).map(x => x.id); let n = 0, bad = '';
+      for (const id of ids) { const g = Acc.grant(a[0], id); if (g.ok) n++; else if (g.why === 'auth') bad = g.why; }
+      if (bad) return 'Не выдано: аккаунт игрока не найден (сначала один раз откройте игру)';
+      Pay.add({ charge: 'manual-all-' + Date.now(), uid: a[0], item: 'all', stars: 0, cur: 'manual', t: Date.now(), status: 'manual' });
+      return 'Выдано новых украшений: ' + n + ' из ' + ids.length;
+    }
+    const it = Shop.get(a[1] || ''); if (!a[0] || !it) return 'Формат: /give <id игрока|me> <код товара|all>';
     const g = Acc.grant(a[0], it.id); Pay.add({ charge: 'manual-' + Date.now(), uid: a[0], item: it.id, stars: 0, cur: 'manual', t: Date.now(), status: g.ok ? 'manual' : g.why });
     return g.ok ? 'Выдано: ' + it.name : 'Не выдано: ' + g.why;
   }

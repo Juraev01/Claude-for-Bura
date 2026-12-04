@@ -57,6 +57,7 @@ const owned = id => JSON.parse(fs.readFileSync(DIR + '/accounts.json', 'utf8'))[
   txt(1, '/paysupport'); await sleep(900); ok(sent.slice(-1)[0].text.includes('@miktysn') && /Возврат/.test(sent.slice(-1)[0].text), 'paysupport text');
   txt(1, '/pay 1'); await sleep(900); ok(/b_c1/.test(sent.slice(-1)[0].text) && /ok/.test(sent.slice(-1)[0].text), 'admin /pay ' + sent.slice(-1)[0].text);
   txt(1, '/give 2 b_c4'); await sleep(900); ok(owned(2).includes('b_c4'), 'admin give');
+  txt(1, '/give me all'); await sleep(1200); { const Shop = require('../public/shop.js'), n = Shop.BACKS.concat(Shop.TABLES).filter(x => x.price > 0).length; ok(n >= 60 && owned(1).length >= n, 'give me all: ' + owned(1).length + '/' + n); }
   txt(2, '/give 3 b_c4'); await sleep(900); ok(!owned(3).includes('b_c4'), 'non-admin cannot give');
   // экран
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), pg = await c.newPage(); pg.on('pageerror', e => bad.push(e.message));
