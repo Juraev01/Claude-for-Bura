@@ -16,9 +16,9 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
   r = await J('/api/shop', { initData: B, id: 'b_ruby' }); ok(!r.ok && r.why === 'coins', 'poor ' + JSON.stringify(r));
   r = await J('/api/shop', { initData: A, id: 'b_classic' }); ok(!r.ok && r.why === 'item', 'free item not purchasable');
   r = await J('/api/shop', { initData: A, id: 'nope' }); ok(!r.ok, 'unknown item');
-  r = await J('/api/shop', { initData: A, id: 'b_royal' }); ok(!r.ok && r.why === 'item', 'средние/дорогие за монеты не продаются ' + JSON.stringify(r));
+  r = await J('/api/shop', { initData: A, id: 'b_c10' }); ok(!r.ok && r.why === 'item', 'средние/дорогие за монеты не продаются ' + JSON.stringify(r));
   ok((await J('/api/shop', { initData: 'bad', id: 'b_ruby' })) === 401, 'auth');
-  const p = await J('/api/profile', { initData: A, profile: { name: 'Аня', ava: 'g:1', coins: 99999, xp: 0, st: {}, v: 2, own: ['b_royal'] }, rev: 99 }); ok(!p.profile.own.includes('b_royal') && p.profile.own.length === 2 && p.profile.coins === 5000, 'client cannot grant items/coins ' + JSON.stringify(p.profile.own) + p.profile.coins);
+  const p = await J('/api/profile', { initData: A, profile: { name: 'Аня', ava: 'g:1', coins: 99999, xp: 0, st: {}, v: 2, own: ['b_c10'] }, rev: 99 }); ok(!p.profile.own.includes('b_c10') && p.profile.own.length === 2 && p.profile.coins === 5000, 'client cannot grant items/coins ' + JSON.stringify(p.profile.own) + p.profile.coins);
   // экран
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), pg = await c.newPage(); pg.on('pageerror', e => bad.push(e.message));
   await pg.route('https://telegram.org/**', rt => rt.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(A)},initDataUnsafe:{user:{first_name:'Аня'}},ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},BackButton:{show(){},hide(){},onClick(){}}}};` }));
@@ -31,7 +31,7 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
   await pg.click('#md [data-t=backs]'); await pg.waitForTimeout(300); await pg.click('#md .shi button[data-id=b_emerald]'); await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_s1.webp', 'back equipped');
   // нехватка монет: Рубин 4000 хватает, Императорская 100000 нет → тост, окно покупки не открывается
-  ok(await pg.$eval('#md .shi button[data-id=b_royal]', e => e.disabled && /⭐/.test(e.textContent)), 'дорогие: цена в звёздах, кнопка закрыта');
+  ok(await pg.$eval('#md .shi button[data-id=b_c10]', e => e.disabled && /⭐/.test(e.textContent)), 'дорогие: цена в звёздах, кнопка закрыта');
   await pg.click('#md .shi button[data-id=b_ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm opens');
   await pg.screenshot({ path: '/tmp/claude-0/shots/shop_confirm.png' }); await pg.click('#byY'); await pg.waitForTimeout(800);
   const st = await pg.evaluate(() => [__bk.P.coins, (__bk.P.own || []).join()]); ok(st[0] === 1000 && /b_ruby/.test(st[1]), 'bought in UI ' + st);

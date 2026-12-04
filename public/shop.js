@@ -6,16 +6,6 @@
     { id: 'b_emerald', tier: 's', name: 'Изумруд', price: 2000, img: 'shop/b_s1.webp' },
     { id: 'b_lapis', tier: 's', name: 'Лазурит', price: 3000, img: 'shop/b_s2.webp' },
     { id: 'b_ruby', tier: 's', name: 'Бордо', price: 4000, img: 'shop/b_s3.webp' },
-    { id: 'b_sultan', tier: 'm', name: 'Султан', price: 9000, img: 'shop/b_m1.webp' },
-    { id: 'b_ottoman', tier: 'm', name: 'Османский дамаск', price: 15000, img: 'shop/b_m2.webp' },
-    { id: 'b_turq', tier: 'm', name: 'Бирюза Регистана', price: 25000, img: 'shop/b_m3.webp' },
-    { id: 'b_lion', tier: 'r', name: 'Рубиновый лев', price: 40000, img: 'shop/b_e1.webp' },
-    { id: 'b_emlat', tier: 'r', name: 'Изумрудная сетка', price: 50000, img: 'shop/b_e2.webp' },
-    { id: 'b_sapph', tier: 'r', name: 'Сапфировая звезда', price: 60000, img: 'shop/b_e3.webp' },
-    { id: 'b_crown', tier: 'r', name: 'Золотая корона', price: 70000, img: 'shop/b_e4.webp' },
-    { id: 'b_filig', tier: 'r', name: 'Золотая филигрань', price: 80000, img: 'shop/b_e5.webp' },
-    { id: 'b_pearl', tier: 'r', name: 'Перламутр', price: 90000, img: 'shop/b_e7.webp' },
-    { id: 'b_royal', tier: 'r', name: 'Бриллиантовый пейсли', price: 100000, img: 'shop/b_e6.webp' },
     { id: 'b_p1', tier: 'x', name: 'Красная решётка', price: 1500, img: 'shop/b_p1.webp' },
     { id: 'b_p2', tier: 'x', name: 'Синий ромб', price: 1500, img: 'shop/b_p2.webp' },
     { id: 'b_p3', tier: 'x', name: 'Зелёный лист', price: 2000, img: 'shop/b_p3.webp' },
@@ -50,7 +40,7 @@
     { id: 't_gold', th: 'gold', tier: 'r', name: 'Золотой зал', price: 60000, img: 'shop/t_gold.webp', c: '#a38a2a' }
   ];
   // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
-  const STARS = { b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, b_sultan: 50, b_ottoman: 75, b_turq: 100, t_black: 50, t_violet: 75, t_chaikhana: 120, b_lion: 150, b_emlat: 175, b_sapph: 200, b_crown: 225, b_filig: 250, b_pearl: 300, b_royal: 400, t_gold: 300 };
+  const STARS = { b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_black: 50, t_violet: 75, t_chaikhana: 120, t_gold: 300 };
   const STARS_OPEN = false;
   BACKS.concat(TABLES).forEach(x => { if (STARS[x.id]) x.stars = STARS[x.id]; });
   const ALL = BACKS.concat(TABLES), api = { STARS_OPEN, TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };

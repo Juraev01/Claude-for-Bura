@@ -31,31 +31,31 @@ const owned = id => JSON.parse(fs.readFileSync(DIR + '/accounts.json', 'utf8'))[
   // закрытый режим
   const c2 = await fetch('http://localhost:3126/api/stars').then(r => r.json()); ok(c2.on === false, 'stars off by default');
   // счёт
-  let r = await J('/api/invoice', { initData: A, id: 'b_sultan' }); ok(r.ok && /^https:\/\/t\.me\//.test(r.url), 'invoice ' + JSON.stringify(r));
-  const ic = calls.find(c => c.m === 'createInvoiceLink'); ok(ic && ic.j.currency === 'XTR' && ic.j.prices[0].amount === 50 && ic.j.payload === '1:b_sultan', 'invoice params ' + JSON.stringify(ic && ic.j));
+  let r = await J('/api/invoice', { initData: A, id: 'b_c1' }); ok(r.ok && /^https:\/\/t\.me\//.test(r.url), 'invoice ' + JSON.stringify(r));
+  const ic = calls.find(c => c.m === 'createInvoiceLink'); ok(ic && ic.j.currency === 'XTR' && ic.j.prices[0].amount === 60 && ic.j.payload === '1:b_c1', 'invoice params ' + JSON.stringify(ic && ic.j));
   r = await J('/api/invoice', { initData: A, id: 'b_emerald' }); ok(!r.ok && r.why === 'item', 'simple item: no stars invoice');
   r = await J('/api/invoice', { initData: A, id: 'zzz' }); ok(!r.ok, 'unknown');
-  ok((await J('/api/invoice', { initData: 'bad', id: 'b_sultan' })) === 401, 'auth');
+  ok((await J('/api/invoice', { initData: 'bad', id: 'b_c1' })) === 401, 'auth');
   // подтверждение перед списанием
   const ans = () => calls.filter(c => c.m === 'answerPreCheckoutQuery').map(c => c.j);
-  pre(1, '1:b_sultan', 50); pre(1, '1:b_sultan', 5); pre(2, '1:b_sultan', 50); pre(1, '1:nope', 50); await sleep(1500);
+  pre(1, '1:b_c1', 60); pre(1, '1:b_c1', 5); pre(2, '1:b_c1', 60); pre(1, '1:nope', 50); await sleep(1500);
   let an = ans(); ok(an.length === 4 && an[0].ok === true && an[1].ok === false && an[2].ok === false && an[3].ok === false, 'precheck ' + JSON.stringify(an));
   // оплата → выдача
-  paid(1, '1:b_sultan', 50, 'ch1'); await sleep(1200);
-  ok(owned(1).includes('b_sultan'), 'granted'); ok(ledger().length === 1 && ledger()[0].status === 'ok' && ledger()[0].charge === 'ch1' && ledger()[0].stars === 50, 'ledger ' + JSON.stringify(ledger()));
+  paid(1, '1:b_c1', 60, 'ch1'); await sleep(1200);
+  ok(owned(1).includes('b_c1'), 'granted'); ok(ledger().length === 1 && ledger()[0].status === 'ok' && ledger()[0].charge === 'ch1' && ledger()[0].stars === 60, 'ledger ' + JSON.stringify(ledger()));
   ok(sent.some(s => s.chat_id === 1 && /Оплата получена/.test(s.text)), 'thanks message'); ok(sent.some(s => /💰/.test(s.text)), 'admin notified');
   // повтор того же платежа
-  paid(1, '1:b_sultan', 50, 'ch1'); await sleep(1000); ok(ledger().length === 1 && owned(1).filter(x => x === 'b_sultan').length === 1, 'idempotent');
+  paid(1, '1:b_c1', 60, 'ch1'); await sleep(1000); ok(ledger().length === 1 && owned(1).filter(x => x === 'b_c1').length === 1, 'idempotent');
   // уже куплено → подтверждение отказывает, счёт не создаётся
-  pre(1, '1:b_sultan', 50); await sleep(900); ok(ans().slice(-1)[0].ok === false, 'owned precheck refused');
-  r = await J('/api/invoice', { initData: A, id: 'b_sultan' }); ok(!r.ok && r.why === 'owned', 'owned invoice');
+  pre(1, '1:b_c1', 60); await sleep(900); ok(ans().slice(-1)[0].ok === false, 'owned precheck refused');
+  r = await J('/api/invoice', { initData: A, id: 'b_c1' }); ok(!r.ok && r.why === 'owned', 'owned invoice');
   // подделка: чужой uid / неверная сумма → не выдаём, пишем «check»
-  paid(2, '1:b_turq', 100, 'ch2'); paid(2, '2:b_turq', 1, 'ch3'); await sleep(1200);
-  ok(!owned(2).includes('b_turq') && ledger().filter(x => x.status === 'check').length === 2, 'forged payments not granted ' + JSON.stringify(ledger().map(x => x.status)));
+  paid(2, '1:b_c3', 80, 'ch2'); paid(2, '2:b_c3', 1, 'ch3'); await sleep(1200);
+  ok(!owned(2).includes('b_c3') && ledger().filter(x => x.status === 'check').length === 2, 'forged payments not granted ' + JSON.stringify(ledger().map(x => x.status)));
   ok(sent.some(s => /проверим/.test(s.text) && s.chat_id === 2), 'user told to contact support');
   // команды
   txt(1, '/paysupport'); await sleep(900); ok(sent.slice(-1)[0].text.includes('@miktysn') && /Возврат/.test(sent.slice(-1)[0].text), 'paysupport text');
-  txt(1, '/pay 1'); await sleep(900); ok(/b_sultan/.test(sent.slice(-1)[0].text) && /ok/.test(sent.slice(-1)[0].text), 'admin /pay ' + sent.slice(-1)[0].text);
+  txt(1, '/pay 1'); await sleep(900); ok(/b_c1/.test(sent.slice(-1)[0].text) && /ok/.test(sent.slice(-1)[0].text), 'admin /pay ' + sent.slice(-1)[0].text);
   txt(1, '/give 2 t_black'); await sleep(900); ok(owned(2).includes('t_black'), 'admin give');
   txt(2, '/give 3 t_black'); await sleep(900); ok(!owned(3).includes('t_black'), 'non-admin cannot give');
   // экран
@@ -74,6 +74,6 @@ const owned = id => JSON.parse(fs.readFileSync(DIR + '/accounts.json', 'utf8'))[
   // закрыт: кнопка серая
   const c3 = await b.newContext({ viewport: { width: 390, height: 844 } }), p3 = await c3.newPage(); await p3.route('https://telegram.org/**', rt => rt.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(mk(3, 'Вера'))},initDataUnsafe:{user:{first_name:'Вера'}},ready(){},expand(){},BackButton:{show(){},hide(){},onClick(){}},openInvoice(){}}};` }));
   await p3.goto('http://localhost:3126/?fast'); await p3.waitForTimeout(1200); await p3.click('#bShop'); await p3.waitForTimeout(800);
-  ok(await p3.$eval('#md .shi button[data-id=b_royal]', e => e.disabled).catch(() => 'x') !== false, 'closed → disabled');
+  ok(await p3.$eval('#md .shi button[data-id=b_c10]', e => e.disabled).catch(() => 'x') !== false, 'closed → disabled');
   console.log('PROBLEMS', bad); await b.close(); srv.kill(); srv2.kill(); fake.close(); process.exit(0);
 })();
