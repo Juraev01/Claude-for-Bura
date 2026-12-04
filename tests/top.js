@@ -19,7 +19,7 @@ const BASE = 'http://localhost:3120', J = (u, b) => fetch(BASE + u, { method: 'P
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), p = await c.newPage(); p.on('pageerror', e => bad.push(e.message));
   await p.route('https://telegram.org/**', r => r.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(mk(3, 'Вика'))},initDataUnsafe:{user:{first_name:'Вика'}},ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},BackButton:{show(){},hide(){},onClick(){}}}};` }));
   await p.goto(BASE + '/?fast'); await p.waitForTimeout(1200); await p.click('#bTop'); await p.waitForTimeout(700);
-  const rows = await p.$$eval('#md .tr', r => r.length); if (rows < 5) bad.push('ui rows ' + rows);
+  const rows = await p.$$eval('#md .lbr', r => r.length); if (rows < 5) bad.push('ui rows ' + rows);
   await p.screenshot({ path: '/tmp/claude-0/shots/top.png' });
   console.log('PROBLEMS', bad); await b.close(); srv.kill(); process.exit(0);
 })();
