@@ -4,6 +4,7 @@ const TOKEN = '123:STTOKEN', DIR = '/tmp/st_test_data'; fs.rmSync(DIR, { recursi
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
 const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
+fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 3: { profile: { name: 'x', ava: 'g:0', coins: 50, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] } })); // бедный игрок: новый аккаунт получает 1000, поэтому заводим заранее
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3117', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const post = async (u, b) => { const r = await fetch('http://localhost:3117' + u, { method: 'POST', body: JSON.stringify(b) }); return r.ok ? r.json() : null; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
