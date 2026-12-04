@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'POST' && u.pathname === '/log') {
     if (limited(ip, 'lg', 20, 3600e3)) { res.writeHead(429); return res.end('slow'); }
-    return body(req, res, j => { append(LG, { t: new Date().toISOString(), msg: clip(j.msg, 600), where: clip(j.where, 200), ua: clip(req.headers['user-agent'], 200) }); res.writeHead(200); res.end('ok'); });
+    return body(req, res, j => { alertAdmin('cl' + clip(j.msg, 80), '🐞 Ошибка у игрока\n' + clip(j.msg, 300) + '\n(' + clip(j.where, 120) + ')'); append(LG, { t: new Date().toISOString(), msg: clip(j.msg, 600), where: clip(j.where, 200), ua: clip(req.headers['user-agent'], 200) }); res.writeHead(200); res.end('ok'); });
   }
   if (u.pathname === '/admin') {
     const k = u.searchParams.get('key') || '';
@@ -312,6 +312,13 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
 let stopBot = null;
+// уведомления владельцу в Telegram: не чаще одного раза в 10 минут на одинаковый текст
+const alertSeen = new Map();
+function alertAdmin(key, text) {
+  const now = Date.now(); if (now - (alertSeen.get(key) || 0) < 600e3) return; alertSeen.set(key, now); if (alertSeen.size > 200) alertSeen.clear();
+  try { if (stopBot && stopBot.notify) stopBot.notify(text); } catch (e) { }
+}
+const VER = (process.env.RENDER_GIT_COMMIT || '').slice(0, 7);
 const Pay = require('./payments')(DATA), CONTACT = process.env.SUPPORT_CONTACT || '@miktysn';
 function payOnPre(uid, payload, total, cur) {
   const [pu, id] = String(payload || '').split(':'), it = Shop.get(id);
@@ -347,10 +354,15 @@ function payAdmin(cmd, a) {
   return '';
 }
 if (process.env.BOT_TOKEN) stopBot = require('./bot')({ onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+if (stopBot && process.env.RENDER) setTimeout(() => alertAdmin('start', '🟢 Сервер запущен' + (VER ? ' · версия ' + VER : '')), 3000).unref();
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {
-  if (stopBot) stopBot();
+  if (process.env.RENDER) alertAdmin('stop', '🔄 Сервер перезапускается (новая версия или перезагрузка)');
+  setTimeout(() => { if (stopBot) stopBot(); }, 600);
   console.log('SIGTERM: closing');
   wss.clients.forEach(w => { try { w.close(1012, 'restart'); } catch (e) {} });
-  server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref();
+  server.close(() => setTimeout(() => process.exit(0), 900)); setTimeout(() => process.exit(0), 5000).unref();
 });
+
+process.on('unhandledRejection', e => { const m = String((e && e.stack) || e).slice(0, 600); console.log('unhandledRejection', m); alertAdmin('ur' + m.slice(0, 80), '⚠️ Ошибка на сервере (необработанный отказ)\n' + m); });
+process.on('uncaughtException', e => { const m = String((e && e.stack) || e).slice(0, 600); console.log('uncaughtException', m); alertAdmin('ue' + m.slice(0, 80), '🔴 Сервер упал\n' + m); setTimeout(() => process.exit(1), 1500).unref(); });
