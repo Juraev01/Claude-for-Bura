@@ -52,10 +52,20 @@
     { id: 't_steel', th: 'steel', tier: 'x', name: 'Стальной', price: 1, img: 'shop/t_steel.webp', c: '#93a0a8' },
     { id: 't_olive', th: 'olive', tier: 'x', name: 'Оливка', price: 1, img: 'shop/t_olive.webp', c: '#857b50' },
     { id: 't_terra', th: 'terra', tier: 'x', name: 'Терракота', price: 1, img: 'shop/t_terra.webp', c: '#b6663a' },
-    { id: 't_night', th: 'night', tier: 'x', name: 'Ночь', price: 1, img: 'shop/t_night.webp', c: '#192027' }
+    { id: 't_night', th: 'night', tier: 'x', name: 'Ночь', price: 1, img: 'shop/t_night.webp', c: '#192027' },
+    { id: 't_leather', th: 'leather', tier: 'm', name: 'Чёрная кожа', price: 1, img: 'shop/t_leather.webp', c: '#1a1d22' },
+    { id: 't_velvetg', th: 'velvetg', tier: 'm', name: 'Зелёный бархат', price: 1, img: 'shop/t_velvetg.webp', c: '#10362d' },
+    { id: 't_walnut', th: 'walnut', tier: 'm', name: 'Орех', price: 1, img: 'shop/t_walnut.webp', c: '#132f28' },
+    { id: 't_velvetb', th: 'velvetb', tier: 'm', name: 'Синий бархат', price: 1, img: 'shop/t_velvetb.webp', c: '#132463' },
+    { id: 't_velvetr', th: 'velvetr', tier: 'm', name: 'Красный бархат', price: 1, img: 'shop/t_velvetr.webp', c: '#690c1e' },
+    { id: 't_suzani', th: 'suzani', tier: 'm', name: 'Сюзане', price: 1, img: 'shop/t_suzani.webp', c: '#38383b' },
+    { id: 't_marble', th: 'marble', tier: 'm', name: 'Зелёный мрамор', price: 1, img: 'shop/t_marble.webp', c: '#354439' },
+    { id: 't_linen', th: 'linen', tier: 'm', name: 'Лён', price: 1, img: 'shop/t_linen.webp', c: '#a19b8f' },
+    { id: 't_majolica', th: 'majolica', tier: 'm', name: 'Майолика', price: 1, img: 'shop/t_majolica.webp', c: '#1c2a49' },
+    { id: 't_tweed', th: 'tweed', tier: 'm', name: 'Твид', price: 1, img: 'shop/t_tweed.webp', c: '#656465' }
   ];
   // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
-  const STARS = { b_r1: 150, b_r2: 150, b_r3: 175, b_r4: 200, b_r5: 225, b_r6: 225, b_r7: 250, b_r8: 300, b_r9: 350, b_r10: 400, b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_graphit: 40, t_pine: 40, t_ocean: 40, t_choco: 40, t_plum: 40, t_sand: 50, t_steel: 50, t_olive: 50, t_terra: 50, t_night: 50 };
+  const STARS = { b_r1: 150, b_r2: 150, b_r3: 175, b_r4: 200, b_r5: 225, b_r6: 225, b_r7: 250, b_r8: 300, b_r9: 350, b_r10: 400, b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_leather: 60, t_velvetg: 60, t_walnut: 80, t_velvetb: 80, t_velvetr: 80, t_suzani: 100, t_marble: 100, t_linen: 100, t_majolica: 120, t_tweed: 120, t_graphit: 40, t_pine: 40, t_ocean: 40, t_choco: 40, t_plum: 40, t_sand: 50, t_steel: 50, t_olive: 50, t_terra: 50, t_night: 50 };
   const STARS_OPEN = false;
   BACKS.concat(TABLES).forEach(x => { if (STARS[x.id]) x.stars = STARS[x.id]; });
   const ALL = BACKS.concat(TABLES), api = { STARS_OPEN, TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };

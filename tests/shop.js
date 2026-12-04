@@ -24,8 +24,8 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
   await pg.goto(BASE + '/?fast'); await pg.waitForTimeout(1500);
   await pg.click('#bShop'); await pg.waitForTimeout(700); await pg.screenshot({ path: '/tmp/claude-0/shots/shop_backs.png' });
   await pg.click('#md [data-t=tables]'); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/claude-0/shots/shop_tables.png' });
-  const nB = await pg.$$eval('#md .shi', e => e.length); ok(nB === 14, 'tables count ' + nB);
-  ok(await pg.$$eval('#md .shi button[data-a=eq],#md .shi button:disabled', e => e.length) === 14, 'все столы: выбрать или ⭐ закрыто');
+  const nB = await pg.$$eval('#md .shi', e => e.length); ok(nB === 24, 'tables count ' + nB);
+  ok(await pg.$$eval('#md .shi button[data-a=eq],#md .shi button:disabled', e => e.length) === 24, 'все столы: выбрать или ⭐ закрыто');
   // надеть стол и рубашку (бесплатные)
   await pg.click('#md .shi button[data-id=ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.body.dataset.th) === 'ruby', 'table equipped');
   await pg.click('#md [data-t=backs]'); await pg.waitForTimeout(300); await pg.click('#md .shi button[data-id=b_emerald]'); await pg.waitForTimeout(300);
