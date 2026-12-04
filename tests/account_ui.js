@@ -21,7 +21,7 @@ const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3113', 
   const c2 = await open(null); await c2.waitForTimeout(1800);
   const got = await c2.evaluate(() => JSON.parse(localStorage.getItem('bk_pf')));
   const shown = await c2.evaluate(() => document.querySelector('#coinN').textContent.replace(/\s/g, ''));
-  if (got.coins !== 2500 || got.xp !== 340 || got.name !== 'Мастер') bad.push('second device did not get progress ' + JSON.stringify(got));
-  if (shown !== '2500') bad.push('home not refreshed: ' + shown);
+  if (got.coins !== 1000 || got.xp !== 340 || got.name !== 'Мастер') bad.push('second device did not get progress ' + JSON.stringify(got));
+  if (shown !== '1000') bad.push('home not refreshed: ' + shown);
   console.log('PROBLEMS', bad); await b.close(); srv.kill(); process.exit(bad.length ? 1 : 0);
 })();

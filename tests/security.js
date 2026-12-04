@@ -16,7 +16,7 @@ const S = (w, o) => w.send(JSON.stringify(o));
   const prof = (o = {}) => ({ name: 'A', ava: 'g:0', coins: 1000, xp: 0, st: {}, v: 2, ...o });
   // 1. новый аккаунт: огромный капитал, опыт и статистика режутся
   const n = await post('/api/profile', { initData: A, profile: prof({ coins: 900000, xp: 900000, st: { duel: { g: 5000, w: 5000 } } }), rev: 0 });
-  ok(n.profile.coins <= 5000, 'старт монет ' + n.profile.coins); ok(n.profile.xp <= 1500, 'старт опыта ' + n.profile.xp); ok(n.profile.st.duel.g <= 300, 'старт партий');
+  ok(n.profile.coins === 1000, 'приветственный баланс 1000, а не ' + n.profile.coins); ok(n.profile.xp <= 1500, 'старт опыта ' + n.profile.xp); ok(n.profile.st.duel.g <= 300, 'старт партий');
   // 2. накрутка монет заявками: за 10 быстрых запросов сервер даст не больше бюджета (потолок 2000)
   let rev = n.rev, c0 = n.profile.coins, p;
   for (let i = 0; i < 10; i++) { p = await post('/api/profile', { initData: A, profile: prof({ coins: c0 }), rev, earn: 5000 }); rev = p.rev; }

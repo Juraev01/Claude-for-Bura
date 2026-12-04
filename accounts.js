@@ -131,7 +131,7 @@ module.exports = function (dir) {
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = Math.min(cli.coins, 5000); cli.xp = Math.min(cli.xp, 1500); for (const m in cli.st) { cli.st[m].g = Math.min(cli.st[m].g, 300); cli.st[m].w = Math.min(cli.st[m].w, cli.st[m].g); } if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { cli.coins = 1000; /* приветственный баланс: любой новый игрок стартует с 1000 монет */ cli.xp = Math.min(cli.xp, 1500); for (const m in cli.st) { cli.st[m].g = Math.min(cli.st[m].g, 300); cli.st[m].w = Math.min(cli.st[m].w, cli.st[m].g); } if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
       if ((a.profile.v || 1) < 2) { a.profile.xp = 0; a.profile.cr = 0; a.profile.v = 2; } // рейтинг и уровни пересчитаны: старт с нуля
       if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0, own = a.profile.own || [];
       a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
