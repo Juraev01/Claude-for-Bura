@@ -40,6 +40,7 @@ module.exports = function startBot(opts) {
       const id = String(m.chat.id); if (!admins.includes(id)) { admins.push(id); saveAdmins(); }
       return call('sendMessage', { chat_id: m.chat.id, text: '✅ Вы получаете новые отзывы и сообщения об ошибках. Отключить: /admin_off' });
     }
+    if (t === '/backup' && admins.includes(String(m.chat.id)) && opts.backup) { call('sendMessage', { chat_id: m.chat.id, text: 'Готовлю резервную копию…' }).catch(() => {}); return opts.backup('вручную'); }
     if (t === '/admin_off') { admins = admins.filter(x => x !== String(m.chat.id)); saveAdmins(); return call('sendMessage', { chat_id: m.chat.id, text: 'Уведомления выключены.' }); }
     if (t === '/paysupport') return call('sendMessage', { chat_id: m.chat.id, text: 'Проблема с оплатой? Если оплата прошла, а товар не появился, напишите ' + (opts.contact || 'в поддержку') + ' и укажите, что и когда покупали. Мы проверим платёж вручную и исправим. Возврат Звёзд за выданные товары не предусмотрен.' });
     if ((t === '/pay' || t === '/give') && admins.includes(String(m.chat.id)) && opts.payAdmin) { const a = (m.text || '').trim().split(/\s+/).slice(1); return call('sendMessage', { chat_id: m.chat.id, text: String(opts.payAdmin(t.slice(1), a)).slice(0, 3500) }); }
@@ -89,6 +90,14 @@ module.exports = function startBot(opts) {
   const stop = () => { stopped = true; try { ctl && ctl.abort(); } catch (e) {} };
   stop.invoice = async (title, desc, payload, stars) => call('createInvoiceLink', { title: String(title).slice(0, 32), description: String(desc).slice(0, 255), payload, currency: 'XTR', prices: [{ label: String(title).slice(0, 32), amount: stars }] });
   stop.notify = text => { for (const id of admins) call('sendMessage', { chat_id: id, text: String(text).slice(0, 3500) }).catch(e => console.log('bot notify:', clean(e.message))); };
+  // отправка файла всем администраторам (резервные копии)
+  stop.sendFile = async (file, caption) => {
+    const buf = fs.readFileSync(file), name = path.basename(file);
+    for (const id of admins) { try {
+      const f = new FormData(); f.append('chat_id', id); f.append('caption', String(caption || '').slice(0, 900)); f.append('document', new Blob([buf]), name);
+      const r = await fetch(base + '/bot' + token + '/sendDocument', { method: 'POST', body: f }); const j = await r.json().catch(() => ({})); if (!j.ok) console.log('bot sendFile:', clean(j.description || r.status));
+    } catch (e) { console.log('bot sendFile:', clean(e.message)); } }
+  };
   stop.invite = (toId, fromName, code) => {
     const link = (process.env.BOT_LINK || 'https://t.me/KozelBuraBot/Bura') + '?startapp=' + encodeURIComponent(code);
     call('sendMessage', { chat_id: toId, text: '🃏 ' + String(fromName || 'Друг').slice(0, 30) + ' зовёт вас сыграть в Бур-козёл.', reply_markup: { inline_keyboard: [[{ text: '▶️ Сесть за стол', url: link }]] } }).catch(e => console.log('bot invite:', clean(e.message)));

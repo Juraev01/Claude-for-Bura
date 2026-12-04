@@ -346,7 +346,28 @@ function payAdmin(cmd, a) {
   }
   return '';
 }
-if (process.env.BOT_TOKEN) stopBot = require('./bot')({ onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+// Резервная копия: каждые сутки в 00:00 по Ташкенту (19:00 UTC) в чат владельца приходят аккаунты игроков, журнал платежей и отзывы
+const zlib = require('zlib');
+function backupNow(why) {
+  if (!stopBot || !stopBot.sendFile) return;
+  try { Acc.flush(); } catch (e) { }
+  const day = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10), out = [];
+  for (const f of ['accounts.json', 'payments.jsonl', 'feedback.jsonl']) {
+    const p = path.join(DATA, f); if (!fs.existsSync(p) || !fs.statSync(p).size) continue;
+    let q = p, name = f; if (fs.statSync(p).size > 20e6) { q = path.join(DATA, f + '.gz'); fs.writeFileSync(q, zlib.gzipSync(fs.readFileSync(p))); name += '.gz'; }
+    out.push([q, name, fs.statSync(q).size]);
+  }
+  if (!out.length) return stopBot.notify && stopBot.notify('💾 Резервная копия (' + why + '): данных пока нет');
+  stopBot.notify('💾 Резервная копия ' + day + ' (' + why + '): ' + out.map(x => x[1] + ' ' + Math.ceil(x[2] / 1024) + ' КБ').join(', '));
+  (async () => { for (const [q, name] of out) { const t = path.join(DATA, day + '_' + name.replace(/\.gz$/, '') + (name.endsWith('.gz') ? '.gz' : '')); try { fs.copyFileSync(q, t); await stopBot.sendFile(t, '💾 ' + day + ' · ' + name); } catch (e) { console.log('backup:', e.message); } try { fs.unlinkSync(t); } catch (e) { } if (q.endsWith('.gz')) try { fs.unlinkSync(q); } catch (e) { } } })();
+}
+function scheduleBackup() {
+  const every = +process.env.BACKUP_EVERY_MS || 0, H = process.env.BACKUP_HOUR_UTC !== undefined ? +process.env.BACKUP_HOUR_UTC : 19; // 19:00 UTC = 00:00 Ташкент
+  let ms = every; if (!ms) { const n = new Date(), t = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), H, 0, 0)); if (t <= n) t.setUTCDate(t.getUTCDate() + 1); ms = t - n; }
+  setTimeout(() => { backupNow('по расписанию'); scheduleBackup(); }, ms).unref();
+}
+if (process.env.BOT_TOKEN) stopBot = require('./bot')({ backup: backupNow, onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+if (process.env.BOT_TOKEN) scheduleBackup();
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {
   if (stopBot) stopBot();
