@@ -16,16 +16,16 @@
     { id: 'b_filig', tier: 'r', name: 'Золотая филигрань', price: 80000, img: 'shop/b_e5.webp' },
     { id: 'b_pearl', tier: 'r', name: 'Перламутр', price: 90000, img: 'shop/b_e7.webp' },
     { id: 'b_royal', tier: 'r', name: 'Бриллиантовый пейсли', price: 100000, img: 'shop/b_e6.webp' },
-    { id: 'b_p1', tier: 's', name: 'Красная решётка', price: 1500, img: 'shop/b_p1.webp' },
-    { id: 'b_p2', tier: 's', name: 'Синий ромб', price: 1500, img: 'shop/b_p2.webp' },
-    { id: 'b_p3', tier: 's', name: 'Зелёный лист', price: 2000, img: 'shop/b_p3.webp' },
-    { id: 'b_p4', tier: 's', name: 'Чёрная классика', price: 2000, img: 'shop/b_p4.webp' },
-    { id: 'b_p5', tier: 's', name: 'Бордовые полосы', price: 2500, img: 'shop/b_p5.webp' },
-    { id: 'b_p6', tier: 's', name: 'Бирюзовые волны', price: 2500, img: 'shop/b_p6.webp' },
-    { id: 'b_p7', tier: 's', name: 'Графит', price: 3000, img: 'shop/b_p7.webp' },
-    { id: 'b_p8', tier: 's', name: 'Гранат', price: 3500, img: 'shop/b_p8.webp' },
-    { id: 'b_p9', tier: 's', name: 'Слива', price: 3500, img: 'shop/b_p9.webp' },
-    { id: 'b_p10', tier: 's', name: 'Песок', price: 4000, img: 'shop/b_p10.webp' }
+    { id: 'b_p1', tier: 'm', name: 'Красная решётка', price: 1500, img: 'shop/b_p1.webp' },
+    { id: 'b_p2', tier: 'm', name: 'Синий ромб', price: 1500, img: 'shop/b_p2.webp' },
+    { id: 'b_p3', tier: 'm', name: 'Зелёный лист', price: 2000, img: 'shop/b_p3.webp' },
+    { id: 'b_p4', tier: 'm', name: 'Чёрная классика', price: 2000, img: 'shop/b_p4.webp' },
+    { id: 'b_p5', tier: 'm', name: 'Бордовые полосы', price: 2500, img: 'shop/b_p5.webp' },
+    { id: 'b_p6', tier: 'm', name: 'Бирюзовые волны', price: 2500, img: 'shop/b_p6.webp' },
+    { id: 'b_p7', tier: 'm', name: 'Графит', price: 3000, img: 'shop/b_p7.webp' },
+    { id: 'b_p8', tier: 'm', name: 'Гранат', price: 3500, img: 'shop/b_p8.webp' },
+    { id: 'b_p9', tier: 'm', name: 'Слива', price: 3500, img: 'shop/b_p9.webp' },
+    { id: 'b_p10', tier: 'm', name: 'Песок', price: 4000, img: 'shop/b_p10.webp' }
   ];
 
   const TABLES = [
@@ -40,7 +40,7 @@
     { id: 't_gold', th: 'gold', tier: 'r', name: 'Золотой зал', price: 60000, img: 'shop/t_gold.webp', c: '#a38a2a' }
   ];
   // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
-  const STARS = { b_sultan: 50, b_ottoman: 75, b_turq: 100, t_black: 50, t_violet: 75, t_chaikhana: 120, b_lion: 150, b_emlat: 175, b_sapph: 200, b_crown: 225, b_filig: 250, b_pearl: 300, b_royal: 400, t_gold: 300 };
+  const STARS = { b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, b_sultan: 50, b_ottoman: 75, b_turq: 100, t_black: 50, t_violet: 75, t_chaikhana: 120, b_lion: 150, b_emlat: 175, b_sapph: 200, b_crown: 225, b_filig: 250, b_pearl: 300, b_royal: 400, t_gold: 300 };
   const STARS_OPEN = false;
   BACKS.concat(TABLES).forEach(x => { if (STARS[x.id]) x.stars = STARS[x.id]; });
   const ALL = BACKS.concat(TABLES), api = { STARS_OPEN, TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };
