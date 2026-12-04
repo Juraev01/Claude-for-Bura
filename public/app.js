@@ -645,7 +645,7 @@ function gotView(v) {
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); S.reward = stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); const quit = !won && v.over && ['surrender', 'left', 'time'].includes(v.over.why) && (v.over.losers || []).includes(v.me); S.reward = quit ? [0, 0] : stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
   render(v, sweep);
 
 }
