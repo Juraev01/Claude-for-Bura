@@ -47,7 +47,7 @@ for (const mode of ['duel', 'ffa', 'teams']) {
         }
         continue;
       }
-      if (g.phase === 'scored') { g.nextRound(); continue; }
+      if (g.phase === 'scored') { const lw = g.lastWinner, over = !!g.over; g.nextRound(); if (!over && g.phase === 'play' && g.alive[lw] && g.first !== lw) bad.push(mode + '#' + seed + ' next round must start with last trick winner ' + lw + ' got ' + g.first); continue; }
     }
     if (g.phase !== 'over') bad.push(mode + '#' + seed + ' did not finish (phase ' + g.phase + ', steps ' + steps + ')');
     else {

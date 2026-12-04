@@ -166,7 +166,8 @@
     nextRound() {
       if (this.phase !== 'scored') return false;
       if (this.over) { this.phase = 'over'; return true; }
-      this.first = this.nextAlive((this.first + 1) % this.n);
+      // следующую раздачу начинает тот, кто забрал последнюю взятку прошлой раздачи (если он выбыл — следующий по кругу)
+      this.first = this.lastWinner != null ? this.nextAlive(this.lastWinner) : this.nextAlive((this.first + 1) % this.n);
       this.startRound(); return true;
     }
     view(seat) {
