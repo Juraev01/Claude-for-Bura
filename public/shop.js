@@ -42,10 +42,20 @@
     { id: 'emerald', th: 'emerald', tier: 's', name: 'Изумруд', price: 0, img: 'table_emerald.webp', c: '#1c7c63' },
     { id: 'royal', th: 'royal', tier: 's', name: 'Лазурит', price: 0, img: 'table_royal.webp', c: '#2a559f' },
     { id: 'ruby', th: 'ruby', tier: 's', name: 'Рубин', price: 0, img: 'table_ruby.webp', c: '#9b2b3e' },
-    { id: 'samarkand', th: 'samarkand', tier: 's', name: 'Самарканд', price: 0, img: 'table_samarkand.webp?v=5', c: '#1f8e99' }
+    { id: 'samarkand', th: 'samarkand', tier: 's', name: 'Самарканд', price: 0, img: 'table_samarkand.webp?v=5', c: '#1f8e99' },
+    { id: 't_graphit', th: 'graphit', tier: 'x', name: 'Графит', price: 1, img: 'shop/t_graphit.webp', c: '#494c4e' },
+    { id: 't_pine', th: 'pine', tier: 'x', name: 'Хвойный', price: 1, img: 'shop/t_pine.webp', c: '#355756' },
+    { id: 't_ocean', th: 'ocean', tier: 'x', name: 'Океан', price: 1, img: 'shop/t_ocean.webp', c: '#2d5a61' },
+    { id: 't_choco', th: 'choco', tier: 'x', name: 'Шоколад', price: 1, img: 'shop/t_choco.webp', c: '#372820' },
+    { id: 't_plum', th: 'plum', tier: 'x', name: 'Слива', price: 1, img: 'shop/t_plum.webp', c: '#3f2434' },
+    { id: 't_sand', th: 'sand', tier: 'x', name: 'Песок', price: 1, img: 'shop/t_sand.webp', c: '#caab90' },
+    { id: 't_steel', th: 'steel', tier: 'x', name: 'Стальной', price: 1, img: 'shop/t_steel.webp', c: '#93a0a8' },
+    { id: 't_olive', th: 'olive', tier: 'x', name: 'Оливка', price: 1, img: 'shop/t_olive.webp', c: '#857b50' },
+    { id: 't_terra', th: 'terra', tier: 'x', name: 'Терракота', price: 1, img: 'shop/t_terra.webp', c: '#b6663a' },
+    { id: 't_night', th: 'night', tier: 'x', name: 'Ночь', price: 1, img: 'shop/t_night.webp', c: '#192027' }
   ];
   // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
-  const STARS = { b_r1: 150, b_r2: 150, b_r3: 175, b_r4: 200, b_r5: 225, b_r6: 225, b_r7: 250, b_r8: 300, b_r9: 350, b_r10: 400, b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_black: 50, t_violet: 75, t_chaikhana: 120, t_gold: 300 };
+  const STARS = { b_r1: 150, b_r2: 150, b_r3: 175, b_r4: 200, b_r5: 225, b_r6: 225, b_r7: 250, b_r8: 300, b_r9: 350, b_r10: 400, b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_graphit: 40, t_pine: 40, t_ocean: 40, t_choco: 40, t_plum: 40, t_sand: 50, t_steel: 50, t_olive: 50, t_terra: 50, t_night: 50 };
   const STARS_OPEN = false;
   BACKS.concat(TABLES).forEach(x => { if (STARS[x.id]) x.stars = STARS[x.id]; });
   const ALL = BACKS.concat(TABLES), api = { STARS_OPEN, TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };
