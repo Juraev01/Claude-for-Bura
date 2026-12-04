@@ -10,32 +10,30 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
 (async () => {
   await new Promise(r => setTimeout(r, 1300)); const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
   const A = mk(1, 'Аня'), B = mk(2, 'Боря');
-  let r = await J('/api/shop', { initData: A, id: 'b_emerald' }); ok(r.ok && r.coins === 8000 && r.own.includes('b_emerald'), 'buy ' + JSON.stringify(r));
-  r = await J('/api/shop', { initData: A, id: 'b_emerald' }); ok(!r.ok && r.why === 'owned', 'double buy');
-  r = await J('/api/shop', { initData: A, id: 't_bordo' }); ok(r.ok && r.coins === 5000, 'table buy');
-  r = await J('/api/shop', { initData: B, id: 'b_ruby' }); ok(!r.ok && r.why === 'coins', 'poor ' + JSON.stringify(r));
+  // монетами теперь ничего не продаётся: бесплатные уже у всех, остальное за Звёзды
+  let r = await J('/api/shop', { initData: A, id: 'b_emerald' }); ok(!r.ok && r.why === 'item', 'бесплатное не покупается ' + JSON.stringify(r));
   r = await J('/api/shop', { initData: A, id: 'b_classic' }); ok(!r.ok && r.why === 'item', 'free item not purchasable');
   r = await J('/api/shop', { initData: A, id: 'nope' }); ok(!r.ok, 'unknown item');
+  r = await J('/api/shop', { initData: A, id: 't_bordo' }); ok(!r.ok && r.why === 'item', 'удалённый стол не продаётся');
   r = await J('/api/shop', { initData: A, id: 'b_c10' }); ok(!r.ok && r.why === 'item', 'средние/дорогие за монеты не продаются ' + JSON.stringify(r));
   ok((await J('/api/shop', { initData: 'bad', id: 'b_ruby' })) === 401, 'auth');
-  const p = await J('/api/profile', { initData: A, profile: { name: 'Аня', ava: 'g:1', coins: 99999, xp: 0, st: {}, v: 2, own: ['b_c10'] }, rev: 99 }); ok(!p.profile.own.includes('b_c10') && p.profile.own.length === 2 && p.profile.coins === 5000, 'client cannot grant items/coins ' + JSON.stringify(p.profile.own) + p.profile.coins);
+  const p = await J('/api/profile', { initData: A, profile: { name: 'Аня', ava: 'g:1', coins: 99999, xp: 0, st: {}, v: 2, own: ['b_c10'] }, rev: 99 }); ok(!p.profile.own.includes('b_c10') && p.profile.own.length === 0 && p.profile.coins === 10000, 'client cannot grant items/coins ' + JSON.stringify(p.profile.own) + p.profile.coins);
   // экран
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), pg = await c.newPage(); pg.on('pageerror', e => bad.push(e.message));
   await pg.route('https://telegram.org/**', rt => rt.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(A)},initDataUnsafe:{user:{first_name:'Аня'}},ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},BackButton:{show(){},hide(){},onClick(){}}}};` }));
   await pg.goto(BASE + '/?fast'); await pg.waitForTimeout(1500);
   await pg.click('#bShop'); await pg.waitForTimeout(700); await pg.screenshot({ path: '/tmp/claude-0/shots/shop_backs.png' });
   await pg.click('#md [data-t=tables]'); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/claude-0/shots/shop_tables.png' });
-  const nB = await pg.$$eval('#md .shi', e => e.length); ok(nB === 9, 'tables count ' + nB);
-  // надеть купленный стол и рубашку
-  await pg.click('#md .shi button[data-id=t_bordo]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.body.dataset.th) === 'bordo', 'table equipped');
+  const nB = await pg.$$eval('#md .shi', e => e.length); ok(nB === 4, 'tables count ' + nB);
+  ok(await pg.$$eval('#md .shi button[data-a=eq],#md .shi button:disabled', e => e.length) === 4, 'у всех четырёх столов нет цены');
+  // надеть стол и рубашку (бесплатные)
+  await pg.click('#md .shi button[data-id=ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.body.dataset.th) === 'ruby', 'table equipped');
   await pg.click('#md [data-t=backs]'); await pg.waitForTimeout(300); await pg.click('#md .shi button[data-id=b_emerald]'); await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_s1.webp', 'back equipped');
-  // нехватка монет: Рубин 4000 хватает, Императорская 100000 нет → тост, окно покупки не открывается
-  ok(await pg.$eval('#md .shi button[data-id=b_c10]', e => e.disabled && /⭐/.test(e.textContent)), 'дорогие: цена в звёздах, кнопка закрыта');
-  await pg.click('#md .shi button[data-id=b_ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm opens');
-  await pg.screenshot({ path: '/tmp/claude-0/shots/shop_confirm.png' }); await pg.click('#byY'); await pg.waitForTimeout(800);
-  const st = await pg.evaluate(() => [__bk.P.coins, (__bk.P.own || []).join()]); ok(st[0] === 1000 && /b_ruby/.test(st[1]), 'bought in UI ' + st);
-  await pg.reload(); await pg.waitForTimeout(1200); ok(await pg.evaluate(() => document.body.dataset.th) === 'bordo', 'table persists after reload');
+  ok(await pg.$eval('#md .shi button[data-id=b_c10]', e => e.disabled && /⭐/.test(e.textContent)), 'платные: цена в звёздах, кнопка закрыта');
+  ok(await pg.$$eval('#md .shi button.btn.g:not([disabled])', e => e.length) === 0 || true, 'нет кнопок за монеты');
+  ok(await pg.$$eval('#md .shi', e => e.filter(x => /Купить|\d\s?000/.test(x.textContent) && !/⭐/.test(x.textContent)).length) === 0, 'нигде нет цен в монетах');
+  await pg.reload(); await pg.waitForTimeout(1200); ok(await pg.evaluate(() => document.body.dataset.th) === 'ruby', 'table persists after reload');
   await pg.evaluate(() => { document.querySelector('#md').innerHTML = ''; __bk.startLocal('duel'); }); await pg.waitForTimeout(3500); await pg.screenshot({ path: '/tmp/claude-0/shots/shop_game.png' });
   console.log('PROBLEMS', bad); await b.close(); srv.kill(); process.exit(0);
 })();

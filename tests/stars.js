@@ -56,21 +56,21 @@ const owned = id => JSON.parse(fs.readFileSync(DIR + '/accounts.json', 'utf8'))[
   // команды
   txt(1, '/paysupport'); await sleep(900); ok(sent.slice(-1)[0].text.includes('@miktysn') && /Возврат/.test(sent.slice(-1)[0].text), 'paysupport text');
   txt(1, '/pay 1'); await sleep(900); ok(/b_c1/.test(sent.slice(-1)[0].text) && /ok/.test(sent.slice(-1)[0].text), 'admin /pay ' + sent.slice(-1)[0].text);
-  txt(1, '/give 2 t_black'); await sleep(900); ok(owned(2).includes('t_black'), 'admin give');
-  txt(2, '/give 3 t_black'); await sleep(900); ok(!owned(3).includes('t_black'), 'non-admin cannot give');
+  txt(1, '/give 2 b_c4'); await sleep(900); ok(owned(2).includes('b_c4'), 'admin give');
+  txt(2, '/give 3 b_c4'); await sleep(900); ok(!owned(3).includes('b_c4'), 'non-admin cannot give');
   // экран
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), pg = await c.newPage(); pg.on('pageerror', e => bad.push(e.message));
   const C = mk(3, 'Вера');
   await pg.route('https://telegram.org/**', rt => rt.fulfill({ contentType: 'application/javascript', body: `window.__inv=[];window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(C)},initDataUnsafe:{user:{first_name:'Вера'}},ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},BackButton:{show(){},hide(){},onClick(){}},openInvoice(u,cb){window.__inv.push(u);window.__cb=cb;}}};` }));
   await pg.goto(BASE + '/?fast'); await pg.waitForTimeout(1500);
-  await pg.click('#bShop'); await pg.waitForTimeout(900); await pg.click('#md [data-t=tables]'); await pg.waitForTimeout(400);
-  ok(await pg.$eval('#md .shi button[data-id=t_violet]', e => !e.disabled), 'star button enabled when open');
+  await pg.click('#bShop'); await pg.waitForTimeout(900); await pg.waitForTimeout(400);
+  ok(await pg.$eval('#md .shi button[data-id=b_c2]', e => !e.disabled), 'star button enabled when open');
   await pg.screenshot({ path: '/tmp/claude-0/shots/stars_shop.png' });
-  await pg.click('#md .shi button[data-id=t_violet]'); await pg.waitForTimeout(500); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm');
+  await pg.click('#md .shi button[data-id=b_c2]'); await pg.waitForTimeout(500); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm');
   await pg.screenshot({ path: '/tmp/claude-0/shots/stars_confirm.png' });
   await pg.click('#byY'); await pg.waitForTimeout(800); ok(await pg.evaluate(() => window.__inv.length) === 1, 'openInvoice called');
-  paid(3, '3:t_violet', 75, 'ch9'); await sleep(900); await pg.evaluate(() => window.__cb('paid')); await pg.waitForTimeout(3500);
-  ok(await pg.evaluate(() => document.body.dataset.th) === 'violet', 'bought table equipped in UI'); await pg.screenshot({ path: '/tmp/claude-0/shots/stars_done.png' });
+  paid(3, '3:b_c2', 60, 'ch9'); await sleep(900); await pg.evaluate(() => window.__cb('paid')); await pg.waitForTimeout(3500);
+  ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_c2.webp', 'bought back equipped in UI'); await pg.screenshot({ path: '/tmp/claude-0/shots/stars_done.png' });
   // закрыт: кнопка серая
   const c3 = await b.newContext({ viewport: { width: 390, height: 844 } }), p3 = await c3.newPage(); await p3.route('https://telegram.org/**', rt => rt.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(mk(3, 'Вера'))},initDataUnsafe:{user:{first_name:'Вера'}},ready(){},expand(){},BackButton:{show(){},hide(){},onClick(){}},openInvoice(){}}};` }));
   await p3.goto('http://localhost:3126/?fast'); await p3.waitForTimeout(1200); await p3.click('#bShop'); await p3.waitForTimeout(800);

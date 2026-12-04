@@ -1,11 +1,11 @@
 // Каталог магазина: общий для клиента и сервера (цены задаёт только сервер, клиент берёт отсюда названия и картинки)
 (function (root) {
-  const TIERS = [{ k: 's', name: 'Простые' }, { k: 'x', name: 'Недорогие' }, { k: 'm', name: 'Средние' }, { k: 'r', name: 'Дорогие' }];
+  const TIERS = [{ k: 's', name: 'Бесплатные' }, { k: 'x', name: 'Недорогие' }, { k: 'm', name: 'Средние' }, { k: 'r', name: 'Дорогие' }];
   const BACKS = [
     { id: 'b_classic', tier: 's', name: 'Классика', price: 0, img: 'cards/back.webp' },
-    { id: 'b_emerald', tier: 's', name: 'Изумруд', price: 2000, img: 'shop/b_s1.webp' },
-    { id: 'b_lapis', tier: 's', name: 'Лазурит', price: 3000, img: 'shop/b_s2.webp' },
-    { id: 'b_ruby', tier: 's', name: 'Бордо', price: 4000, img: 'shop/b_s3.webp' },
+    { id: 'b_emerald', tier: 's', name: 'Изумруд', price: 0, img: 'shop/b_s1.webp' },
+    { id: 'b_lapis', tier: 's', name: 'Лазурит', price: 0, img: 'shop/b_s2.webp' },
+    { id: 'b_ruby', tier: 's', name: 'Бордо', price: 0, img: 'shop/b_s3.webp' },
     { id: 'b_p1', tier: 'x', name: 'Красная решётка', price: 1500, img: 'shop/b_p1.webp' },
     { id: 'b_p2', tier: 'x', name: 'Синий ромб', price: 1500, img: 'shop/b_p2.webp' },
     { id: 'b_p3', tier: 'x', name: 'Зелёный лист', price: 2000, img: 'shop/b_p3.webp' },
@@ -42,12 +42,7 @@
     { id: 'emerald', th: 'emerald', tier: 's', name: 'Изумруд', price: 0, img: 'table_emerald.webp', c: '#1c7c63' },
     { id: 'royal', th: 'royal', tier: 's', name: 'Лазурит', price: 0, img: 'table_royal.webp', c: '#2a559f' },
     { id: 'ruby', th: 'ruby', tier: 's', name: 'Рубин', price: 0, img: 'table_ruby.webp', c: '#9b2b3e' },
-    { id: 'samarkand', th: 'samarkand', tier: 's', name: 'Самарканд', price: 0, img: 'table_samarkand.webp?v=5', c: '#1f8e99' },
-    { id: 't_bordo', th: 'bordo', tier: 's', name: 'Бордо', price: 3000, img: 'shop/t_bordo.webp', c: '#7a1f2e' },
-    { id: 't_black', th: 'black', tier: 'm', name: 'Чёрный бархат', price: 8000, img: 'shop/t_black.webp', c: '#2b2f33' },
-    { id: 't_violet', th: 'violet', tier: 'm', name: 'Фиолетовая ночь', price: 15000, img: 'shop/t_violet.webp', c: '#5b2b8f' },
-    { id: 't_chaikhana', th: 'chaikhana', tier: 'm', name: 'Чайхана', price: 30000, img: 'shop/t_chaikhana.webp', c: '#8a5a2b' },
-    { id: 't_gold', th: 'gold', tier: 'r', name: 'Золотой зал', price: 60000, img: 'shop/t_gold.webp', c: '#a38a2a' }
+    { id: 'samarkand', th: 'samarkand', tier: 's', name: 'Самарканд', price: 0, img: 'table_samarkand.webp?v=5', c: '#1f8e99' }
   ];
   // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
   const STARS = { b_r1: 150, b_r2: 150, b_r3: 175, b_r4: 200, b_r5: 225, b_r6: 225, b_r7: 250, b_r8: 300, b_r9: 350, b_r10: 400, b_c1: 60, b_c2: 60, b_c3: 80, b_c4: 80, b_c5: 80, b_c6: 100, b_c7: 100, b_c8: 100, b_c9: 120, b_c10: 120, b_p1: 30, b_p2: 30, b_p3: 40, b_p4: 40, b_p5: 40, b_p6: 40, b_p7: 40, b_p8: 50, b_p9: 50, b_p10: 50, t_black: 50, t_violet: 75, t_chaikhana: 120, t_gold: 300 };
