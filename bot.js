@@ -19,10 +19,12 @@ module.exports = function startBot(opts) {
   }
   const kb = text => ({ inline_keyboard: [[{ text: text || '🎴 Играть', web_app: { url: app } }]] });
   let bannerId = null;
+  // Telegram кэширует картинки по адресу: меняем адрес при смене файла, чтобы подхватился новый баннер
+  const bannerVer = () => { try { return require('crypto').createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', 'promo', 'banner.jpg'))).digest('hex').slice(0, 8); } catch (e) { return '1'; } };
   async function hello(chat) {
     const text = HELLO, reply_markup = kb();
     try {
-      const r = await call('sendPhoto', { chat_id: chat, photo: bannerId || app.replace(/\/+$/, '') + '/promo/banner.jpg', caption: text, parse_mode: 'HTML', reply_markup });
+      const r = await call('sendPhoto', { chat_id: chat, photo: bannerId || app.replace(/\/+$/, '') + '/promo/banner.jpg?v=' + bannerVer(), caption: text, parse_mode: 'HTML', reply_markup });
       if (!bannerId && r && r.photo && r.photo.length) bannerId = r.photo[r.photo.length - 1].file_id;
       return r;
     } catch (e) { console.log('bot photo:', clean(e.message)); bannerId = null; return call('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup }); }

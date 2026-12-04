@@ -32,7 +32,7 @@ const api = http.createServer((req, res) => {
   if (sm.filter(x => /Вы получаете/.test(x.text || '')).length !== 1) P.push('/admin: ожидался ровно один ack');
   if (sm.some(x => String(x.chat_id) !== '7')) P.push('ответ в группу');
   if (!sm[0] || !/Бур-козёл/.test(sm[0].caption || sm[0].text) || sm[0].reply_markup.inline_keyboard[0][0].web_app.url !== 'https://x.test') P.push('плохой /start');
-  if (!calls.some(c => c[0] === 'sendPhoto' && /\/promo\/banner\.jpg$/.test(c[1].photo))) P.push('нет баннера в /start');
+  if (!calls.some(c => c[0] === 'sendPhoto' && /\/promo\/banner\.jpg(\?v=\w+)?$/.test(c[1].photo))) P.push('нет баннера в /start');
   if (log.includes('SECRET123')) P.push('токен в логе');
   console.log(names.join(','), '\nlog:', log.trim(), '\nPROBLEMS', P);
 });
