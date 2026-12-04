@@ -29,6 +29,10 @@
     { id: 't_chaikhana', th: 'chaikhana', tier: 'm', name: 'Чайхана', price: 30000, img: 'shop/t_chaikhana.webp', c: '#8a5a2b' },
     { id: 't_gold', th: 'gold', tier: 'r', name: 'Золотой зал', price: 60000, img: 'shop/t_gold.webp', c: '#a38a2a' }
   ];
-  const ALL = BACKS.concat(TABLES), api = { TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };
+  // Цена в Telegram Stars для средних и дорогих (покупки пока закрыты: STARS_OPEN=false)
+  const STARS = { b_sultan: 50, b_ottoman: 75, b_turq: 100, t_black: 50, t_violet: 75, t_chaikhana: 120, b_lion: 150, b_emlat: 175, b_sapph: 200, b_crown: 225, b_filig: 250, b_pearl: 300, b_royal: 400, t_gold: 300 };
+  const STARS_OPEN = false;
+  BACKS.concat(TABLES).forEach(x => { if (STARS[x.id]) x.stars = STARS[x.id]; });
+  const ALL = BACKS.concat(TABLES), api = { STARS_OPEN, TIERS, BACKS, TABLES, get: id => ALL.find(x => x.id === id) || null, byTh: th => TABLES.find(x => x.th === th) || null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shop = api;
 })(this);

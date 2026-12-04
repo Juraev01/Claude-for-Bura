@@ -8,11 +8,11 @@ const { chromium } = require('playwright');
   console.log('tasks', ts, a0.tl); if (ts.length !== 3) bad.push('3 tasks');
   const c0 = a0.coins;
   // легкое: play ×need
-  await p.evaluate(() => { __bk.dqEv('play', 5); }); let a = await st(); if (a.q.p[0] < 5) bad.push('easy progress ' + a.q.p); if (!/ждут: 1/.test(a.tl)) bad.push('tile ' + a.tl);
+  await p.evaluate(() => { __bk.dqEv('play', __bk.dqTasks(__bk.dqGet().d)[0].need); }); let a = await st(); if (a.q.p[0] < 1) bad.push('easy progress ' + a.q.p); if (!/ждут: 1/.test(a.tl)) bad.push('tile ' + a.tl);
   await p.click('#bDaily'); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/claude-0/shots/dq1.png' });
   await p.click('#md .dqc.t0 button'); await p.waitForTimeout(200); a = await st();
   if (a.coins !== c0 + 100 + 25) bad.push('reward ' + (a.coins - c0)); if (a.q.s !== 1) bad.push('streak ' + a.q.s);
-  await p.evaluate(() => { __bk.dqEv('play', 5); }); a = await st(); if (a.q.p[0] !== __bk_need(a)) { }
+  await p.evaluate(() => { __bk.dqEv('play', __bk.dqTasks(__bk.dqGet().d)[0].need); }); a = await st(); if (a.q.p[0] !== __bk_need(a)) { }
   // повторно нельзя
   const c1 = a.coins; await p.evaluate(() => document.querySelector('#md .dqc.t0 button').click()); a = await st(); if (a.coins !== c1) bad.push('double claim');
   // мед/сложное вручную

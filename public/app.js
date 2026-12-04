@@ -233,15 +233,35 @@ function dqGame(won) {
 }
 // ---------- магазин ----------
 const fmtN = n => n.toLocaleString('ru-RU');
+let STARS_ON = false;
+async function starsPull() { try { const r = await fetch('/api/stars'); const j = r.ok ? await j0(r) : null; STARS_ON = !!(j && j.on); } catch (e) { } }
+const j0 = r => r.json();
+async function starsBuy(it, tab) {
+  openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Купить за Звёзды?</h2><div class="shp ${tab}" style="width:120px;margin:0 auto 10px"><img src="${it.img}" alt="" draggable="false"></div><p style="margin:0 0 4px;font-size:17px"><b>${it.name}</b></p><p class="hint" style="margin:0 0 10px">${tab === 'backs' ? 'Рубашка карт' : 'Стол'}: украшение, на игру не влияет</p><button class="btn g" id="byY" style="width:100%">⭐ ${it.stars} · Оплатить</button><p class="hint" style="margin:10px 0 0;font-size:12px">Цифровой товар выдаётся сразу. Возврат не предусмотрен. Если оплата прошла, а товара нет, напишите в поддержку: /paysupport в боте.</p><button class="btn o" id="byN" style="width:100%;margin-top:10px">Отмена</button></div>`, 'buy');
+  $('#byN').onclick = () => shopM(tab);
+  $('#byY').onclick = async () => {
+    $('#byY').disabled = true; let r = null;
+    try { const x = await fetch('/api/invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: TG.initData, id: it.id }) }); r = x.ok ? await x.json() : null; } catch (e) { }
+    if (!r) { toast('Нет связи с сервером'); return shopM(tab); }
+    if (!r.ok) { toast(r.why === 'closed' ? 'Покупки за Звёзды скоро откроются' : r.why === 'owned' ? 'Уже куплено' : 'Не удалось создать счёт'); return shopM(tab); }
+    tg(w => w.openInvoice(r.url, async st => {
+      if (st !== 'paid') { if (st === 'failed') toast('Оплата не прошла'); return shopM(tab); }
+      toast('Оплата получена, выдаём товар…');
+      for (let i = 0; i < 12 && !owns(it.id); i++) { await new Promise(z => setTimeout(z, 1200)); await Acct.sync(); }
+      if (owns(it.id)) { if (tab === 'backs') { ST.bk = it.id; savS(); } else { ST.th = it.th; savS(); } ownLook(); sendLook(); toast('Куплено: ' + it.name); } else toast('Оплата прошла. Товар скоро появится, если нет — /paysupport в боте');
+      shopM(tab);
+    }));
+  };
+}
 function shopM(tab) {
   tab = tab === 'tables' ? 'tables' : 'backs';
   const list = tab === 'backs' ? Shop.BACKS : Shop.TABLES, isEq = it => tab === 'backs' ? (ST.bk || 'b_classic') === it.id : ST.th === it.th;
   const card = it => {
     const own = owns(it.id), eq = own && isEq(it);
-    const btn = eq ? '<button class="btn g" disabled>Выбрано</button>' : own ? `<button class="btn o" data-a="eq" data-id="${it.id}">Надеть</button>` : it.tier !== 's' ? '<button class="btn o" disabled>Скоро</button>' : `<button class="btn g${P.coins < it.price ? ' poor' : ''}" data-a="buy" data-id="${it.id}">${CI}${fmtN(it.price)}</button>`;
+    const btn = eq ? '<button class="btn g" disabled>Выбрано</button>' : own ? `<button class="btn o" data-a="eq" data-id="${it.id}">Надеть</button>` : it.tier !== 's' ? `<button class="btn o stb" data-a="stars" data-id="${it.id}"${STARS_ON ? '' : ' disabled'}>⭐ ${it.stars}</button>` : `<button class="btn g${P.coins < it.price ? ' poor' : ''}" data-a="buy" data-id="${it.id}">${CI}${fmtN(it.price)}</button>`;
     return `<div class="shi${eq ? ' on' : ''}"><div class="shp ${tab}"><img src="${it.img}" alt="" draggable="false" loading="lazy"></div><b>${it.name}</b>${btn}</div>`;
   };
-  const h = `<div class="sheet shop"><h2 class="gold">Магазин</h2><div class="shb"><span class="coins">${CI}<span>${fmtN(P.coins)}</span></span></div><div class="tabs2"><button data-t="backs" class="${tab === 'backs' ? 'on' : ''}">Рубашки карт</button><button data-t="tables" class="${tab === 'tables' ? 'on' : ''}">Столы</button></div>${Shop.TIERS.map(t => { const L = list.filter(x => x.tier === t.k); return L.length ? `<h3 class="sht">${t.name}</h3><div class="shg">${L.map(card).join('')}</div>` : ''; }).join('')}${Acct.on() ? '' : '<p class="hint" style="text-align:center;margin:8px 0 0">Покупки доступны в Telegram.</p>'}<p class="hint" style="text-align:center;margin:8px 0 0">Покупки только за игровые монеты. Это украшения: они не влияют на игру.</p><button class="btn o" id="shX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
+  const h = `<div class="sheet shop"><h2 class="gold">Магазин</h2><div class="shb"><span class="coins">${CI}<span>${fmtN(P.coins)}</span></span></div><div class="tabs2"><button data-t="backs" class="${tab === 'backs' ? 'on' : ''}">Рубашки карт</button><button data-t="tables" class="${tab === 'tables' ? 'on' : ''}">Столы</button></div>${Shop.TIERS.map(t => { const L = list.filter(x => x.tier === t.k); return L.length ? `<h3 class="sht">${t.name}</h3><div class="shg">${L.map(card).join('')}</div>` : ''; }).join('')}${Acct.on() ? '' : '<p class="hint" style="text-align:center;margin:8px 0 0">Покупки доступны в Telegram.</p>'}<p class="hint" style="text-align:center;margin:8px 0 0">Простые украшения покупаются за игровые монеты, средние и дорогие появятся за Звёзды Telegram ⭐. Это украшения: они не влияют на игру.</p><button class="btn o" id="shX" style="width:100%;margin-top:10px">Закрыть</button></div>`;
   if ($('#md').dataset.k === 'shop' && $('#md .modal')) { const sc = $('#md .shop').scrollTop; $('#md .modal').innerHTML = h; $('#md .shop').scrollTop = sc; } else openM(h, 'shop');
   $$('#md .tabs2 button').forEach(b => b.onclick = () => { if (b.dataset.t !== tab) shopM(b.dataset.t); });
   $('#shX').onclick = closeM;
@@ -249,6 +269,7 @@ function shopM(tab) {
     const it = Shop.get(b.dataset.id); if (!it) return;
     if (b.dataset.a === 'eq') { if (tab === 'backs') { ST.bk = it.id; savS(); } else { ST.th = it.th; savS(); } ownLook(); sendLook(); return shopM(tab); }
     if (!Acct.on()) return toast('Покупки доступны в Telegram');
+    if (b.dataset.a === 'stars') return starsBuy(it, tab);
     if (P.coins < it.price) return toast('Не хватает монет: нужно ' + fmtN(it.price));
     openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Купить?</h2><p style="margin:0 0 6px;font-size:17px"><b>${it.name}</b></p><p class="hint" style="margin:0 0 14px">${tab === 'backs' ? 'Рубашка карт' : 'Стол'} за ${CI}${fmtN(it.price)}</p><button class="btn g" id="byY" style="width:100%">Купить</button><button class="btn o" id="byN" style="width:100%;margin-top:10px">Отмена</button></div>`, 'buy');
     $('#byN').onclick = () => shopM(tab);
@@ -887,11 +908,11 @@ $('#sur').onclick = surrenderM;
 $('#meBtn').onclick = profileM;
 $('#bDaily').onclick = dailyM;
 $('#bTop').onclick = topM;
-$('#bShop').onclick = () => shopM();
+$('#bShop').onclick = () => { shopM(); starsPull().then(() => { if ($('#md').dataset.k === 'shop' && STARS_ON) shopM($('#md .tabs2 .on') && $('#md .tabs2 .on').dataset.t); }); };
 ['#bTour', '#gemB'].forEach(q => $(q).onclick = () => toast('Скоро в игре'));
 $('#bInv').onclick = () => tgInvite(); $('#lbFr').onclick = () => friendsM();
 $('#bQuick').onclick = () => startLocal('duel'); $('#bFriends').onclick = () => modeM('net'); $('#bFr') && ($('#bFr').onclick = () => friendsM()); $('#bBots').onclick = () => modeM('bots'); $('#bRules').onclick = rulesM;
-$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'shop') shopM(); else if (t === 'league') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
+$$('.tabs button').forEach(b => b.onclick = () => { const t = b.dataset.tab; if (t === 'friends') friendsM(); else if (t === 'shop') { shopM(); starsPull().then(() => { if ($('#md').dataset.k === 'shop' && STARS_ON) shopM($('#md .tabs2 .on') && $('#md .tabs2 .on').dataset.t); }); } else if (t === 'league') toast('Скоро в игре'); else if (t === 'set') settingsM(); else closeM(); });
 $('#gMenu').onclick = gameMenuM; $('#gSet').onclick = settingsM;
 $('#jgo').onclick = () => { const c = location.hash.slice(3).toUpperCase(); if (c) startGuest(c); };
 $('#jmenu').onclick = () => { history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };

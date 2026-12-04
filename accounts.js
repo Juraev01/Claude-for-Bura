@@ -106,6 +106,8 @@ module.exports = function (dir) {
       if (a.profile.coins < price) return { ok: false, why: 'coins' };
       a.profile.coins -= price; own.push(id); save(); return { ok: true, coins: a.profile.coins, own };
     },
+    // выдача оплаченного товара (Звёзды): без цены, повтор безопасен
+    grant(uid, id) { const a = db[uid]; if (!a) return { ok: false, why: 'auth' }; const own = a.profile.own = a.profile.own || []; if (own.includes(id)) return { ok: false, why: 'owned', own }; own.push(id); flush(); return { ok: true, own }; },
     addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
     sync(user, profile, rev, earn) {
       const cli = cleanProfile(profile), now = Date.now();

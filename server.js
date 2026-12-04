@@ -8,6 +8,7 @@ try { fs.mkdirSync(DATA, { recursive: true }); } catch (e) {}
 const FB = path.join(DATA, 'feedback.jsonl'), LG = path.join(DATA, 'log.jsonl');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STARS_ON = () => process.env.STARS_OPEN === '1';
 const rnd = n => crypto.randomBytes(n).toString('hex');
 
 // ---- ограничение частоты по IP ----
@@ -64,6 +65,21 @@ const server = http.createServer((req, res) => {
       const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
       if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
       const it = Shop.get(String(j.id || '')), out = it && it.price > 0 && it.tier === 's' ? Acc.buy(user.id, it.id, it.price) : { ok: false, why: 'item' };
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
+    });
+  }
+  if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON() })); }
+  if (req.method === 'POST' && u.pathname === '/api/invoice') {
+    if (limited(ip, 'inv', 30, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, async j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
+      if (!user || !Acc.exists(user.id)) { res.writeHead(401); return res.end('auth'); }
+      const it = Shop.get(String(j.id || '')), out = { ok: false, why: 'item' };
+      if (it && it.stars && it.tier !== 's') {
+        if (!STARS_ON() || !stopBot || !stopBot.invoice) out.why = 'closed';
+        else if (Acc.owns(user.id, it.id)) out.why = 'owned';
+        else { try { out.url = await stopBot.invoice(it.name, (it.id[0] === 'b' ? 'Рубашка карт' : 'Стол') + ' «' + it.name + '» для игры Бур-козёл. Украшение, на игру не влияет.', user.id + ':' + it.id, it.stars); out.ok = true; delete out.why; } catch (e) { out.why = 'err'; console.log('invoice:', String(e.message).split(BOT_TOKEN).join('***')); } }
+      }
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
     });
   }
@@ -293,7 +309,41 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
 let stopBot = null;
-if (process.env.BOT_TOKEN) stopBot = require('./bot')({ token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+const Pay = require('./payments')(DATA), CONTACT = process.env.SUPPORT_CONTACT || '@miktysn';
+function payOnPre(uid, payload, total, cur) {
+  const [pu, id] = String(payload || '').split(':'), it = Shop.get(id);
+  if (!STARS_ON()) return { ok: false, err: 'Покупки пока закрыты' };
+  if (cur !== 'XTR' || !it || !it.stars || String(uid) !== pu || total !== it.stars) return { ok: false, err: 'Товар не найден' };
+  if (!Acc.exists(uid)) return { ok: false, err: 'Сначала откройте игру' };
+  if (Acc.owns(uid, id)) return { ok: false, err: 'Уже куплено' };
+  return { ok: true };
+}
+function payOnPaid(p) {
+  const [pu, id] = String(p.payload || '').split(':'), it = Shop.get(id);
+  if (!p.charge) return { ok: false };
+  if (Pay.has(p.charge)) return { ok: true, dup: true };
+  let status = 'ok';
+  if (!it || String(p.uid) !== pu || p.stars !== it.stars) status = 'check';
+  else { const g = Acc.grant(p.uid, id); if (!g.ok && g.why !== 'owned') status = 'check'; else if (g.why === 'owned') status = 'owned'; }
+  Pay.add({ charge: p.charge, uid: p.uid, item: id, stars: p.stars, cur: p.cur, t: Date.now(), status });
+  if (stopBot && stopBot.notify) stopBot.notify((status === 'ok' ? '💰 Оплата ⭐' : '⚠️ Оплата требует проверки (' + status + ') ⭐') + p.stars + ' · ' + (it ? it.name : id) + ' · игрок ' + p.uid + '\n' + p.charge);
+  return { ok: status === 'ok' || status === 'owned' };
+}
+// команды администратора в боте: /pay <id игрока> — платежи, /give <id> <товар> — выдать вручную
+function payAdmin(cmd, a) {
+  if (cmd === 'pay') {
+    if (!a[0]) { const r = Pay.all(); return 'Всего платежей: ' + r.length + ', ⭐' + r.reduce((s, x) => s + x.stars, 0) + '\nИгрок: /pay <id>  ·  платёж: /pay <номер платежа>'; }
+    const c = Pay.byCharge(a[0]), L = c ? [c] : Pay.byUser(a[0]);
+    return L.length ? L.map(r => new Date(r.t).toISOString().slice(0, 16) + ' ' + r.uid + ' ' + r.item + ' ⭐' + r.stars + ' ' + r.status + (c ? '\n' + r.charge : '')).join('\n') : 'Платежей не найдено';
+  }
+  if (cmd === 'give') {
+    const it = Shop.get(a[1] || ''); if (!a[0] || !it) return 'Формат: /give <id игрока> <код товара>';
+    const g = Acc.grant(a[0], it.id); Pay.add({ charge: 'manual-' + Date.now(), uid: a[0], item: it.id, stars: 0, cur: 'manual', t: Date.now(), status: g.ok ? 'manual' : g.why });
+    return g.ok ? 'Выдано: ' + it.name : 'Не выдано: ' + g.why;
+  }
+  return '';
+}
+if (process.env.BOT_TOKEN) stopBot = require('./bot')({ onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {
   if (stopBot) stopBot();

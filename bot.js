@@ -39,20 +39,34 @@ module.exports = function startBot(opts) {
       return call('sendMessage', { chat_id: m.chat.id, text: '✅ Вы получаете новые отзывы и сообщения об ошибках. Отключить: /admin_off' });
     }
     if (t === '/admin_off') { admins = admins.filter(x => x !== String(m.chat.id)); saveAdmins(); return call('sendMessage', { chat_id: m.chat.id, text: 'Уведомления выключены.' }); }
+    if (t === '/paysupport') return call('sendMessage', { chat_id: m.chat.id, text: 'Проблема с оплатой? Если оплата прошла, а товар не появился, напишите ' + (opts.contact || 'в поддержку') + ' и укажите, что и когда покупали. Мы проверим платёж вручную и исправим. Возврат Звёзд за выданные товары не предусмотрен.' });
+    if ((t === '/pay' || t === '/give') && admins.includes(String(m.chat.id)) && opts.payAdmin) { const a = (m.text || '').trim().split(/\s+/).slice(1); return call('sendMessage', { chat_id: m.chat.id, text: String(opts.payAdmin(t.slice(1), a)).slice(0, 3500) }); }
     if (t === '/privacy') return call('sendMessage', { chat_id: m.chat.id, text: 'Политика конфиденциальности: ' + app.replace(/\/+$/, '') + '/privacy.html\nУсловия использования: ' + app.replace(/\/+$/, '') + '/terms.html' });
     if (t === '/help' || t === '/support') return call('sendMessage', { chat_id: m.chat.id, text: 'Нашли ошибку или хотите написать нам? Откройте игру: Настройки → «Оставить отзыв».', reply_markup: kb('⚙️ Открыть игру') });
     if (t === '/rules') return call('sendMessage', { chat_id: m.chat.id, text: 'Правила, очки карт и комбинации — в игре: раздел «Правила и обучение».', reply_markup: kb('📖 Открыть правила') });
     if (t === '/start' || t === '/play') return hello(m.chat.id);
     return call('sendMessage', { chat_id: m.chat.id, text: 'Нажмите кнопку, чтобы сесть за стол.', reply_markup: kb() });
   }
+  // Оплата Звёздами: перед списанием Telegram спрашивает, можно ли; после списания присылает successful_payment
+  async function onPre(q) {
+    let ok = false, err = 'Покупка сейчас недоступна';
+    try { const r = opts.onPre ? opts.onPre(q.from && q.from.id, q.invoice_payload, q.total_amount, q.currency) : { ok: false }; ok = !!(r && r.ok); if (r && r.err) err = r.err; } catch (e) { console.log('bot pre:', clean(e.message)); }
+    return call('answerPreCheckoutQuery', ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: err });
+  }
+  async function onPaid(m) {
+    const p = m.successful_payment; let r = null;
+    try { r = opts.onPaid ? opts.onPaid({ uid: m.from && m.from.id, payload: p.invoice_payload, charge: p.telegram_payment_charge_id, stars: p.total_amount, cur: p.currency }) : null; } catch (e) { console.log('bot paid:', clean(e.message)); }
+    const ok = r && r.ok;
+    return call('sendMessage', { chat_id: m.chat.id, text: ok ? '✅ Оплата получена. Товар уже в вашем магазине: откройте игру.' : '⚠️ Оплата получена, но товар не выдался автоматически. Напишите ' + (opts.contact || 'в поддержку') + ': проверим и выдадим вручную.', reply_markup: kb('🎴 Открыть игру') });
+  }
   async function loop() {
     let wait = 1000;
     while (!stopped) {
       try {
         ctl = new AbortController();
-        const ups = await call('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message'] }, ctl.signal);
+        const ups = await call('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message', 'pre_checkout_query'] }, ctl.signal);
         wait = 1000;
-        for (const u of ups) { off = u.update_id + 1; try { await onMsg(u.message); } catch (e) { console.log('bot msg:', clean(e.message)); } }
+        for (const u of ups) { off = u.update_id + 1; try { if (u.pre_checkout_query) await onPre(u.pre_checkout_query); else if (u.message && u.message.successful_payment) await onPaid(u.message); else await onMsg(u.message); } catch (e) { console.log('bot msg:', clean(e.message)); } }
       } catch (e) {
         if (stopped) break;
         console.log('bot poll:', clean(e.message));
@@ -64,13 +78,14 @@ module.exports = function startBot(opts) {
   (async () => {
     try {
       await call('deleteWebhook', {});
-      await call('setMyCommands', { commands: [{ command: 'start', description: 'Начать игру' }, { command: 'play', description: 'Открыть стол' }, { command: 'rules', description: 'Правила игры' }, { command: 'privacy', description: 'Конфиденциальность и условия' }, { command: 'help', description: 'Поддержка' }] });
+      await call('setMyCommands', { commands: [{ command: 'start', description: 'Начать игру' }, { command: 'play', description: 'Открыть стол' }, { command: 'rules', description: 'Правила игры' }, { command: 'privacy', description: 'Конфиденциальность и условия' }, { command: 'help', description: 'Поддержка' }, { command: 'paysupport', description: 'Проблема с оплатой' }] });
       await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: app } } });
       console.log('bot: ready');
     } catch (e) { console.log('bot setup:', clean(e.message)); }
     loop();
   })();
   const stop = () => { stopped = true; try { ctl && ctl.abort(); } catch (e) {} };
+  stop.invoice = async (title, desc, payload, stars) => call('createInvoiceLink', { title: String(title).slice(0, 32), description: String(desc).slice(0, 255), payload, currency: 'XTR', prices: [{ label: String(title).slice(0, 32), amount: stars }] });
   stop.notify = text => { for (const id of admins) call('sendMessage', { chat_id: id, text: String(text).slice(0, 3500) }).catch(e => console.log('bot notify:', clean(e.message))); };
   stop.invite = (toId, fromName, code) => {
     const link = (process.env.BOT_LINK || 'https://t.me/KozelBuraBot/Bura') + '?startapp=' + encodeURIComponent(code);

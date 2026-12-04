@@ -31,7 +31,7 @@ const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'P
   await pg.click('#md [data-t=backs]'); await pg.waitForTimeout(300); await pg.click('#md .shi button[data-id=b_emerald]'); await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => Art.IMGS[Art.IMGS.length - 1]) === 'shop/b_s1.webp', 'back equipped');
   // нехватка монет: Рубин 4000 хватает, Императорская 100000 нет → тост, окно покупки не открывается
-  ok(await pg.$eval('#md .shi button[data-id=b_royal]', e => e).catch(() => null) === null && await pg.evaluate(() => [...document.querySelectorAll('#md .shi')].some(x => /Бриллиантовый/.test(x.textContent) && /Скоро/.test(x.textContent))), 'дорогие: Скоро, без покупки');
+  ok(await pg.$eval('#md .shi button[data-id=b_royal]', e => e.disabled && /⭐/.test(e.textContent)), 'дорогие: цена в звёздах, кнопка закрыта');
   await pg.click('#md .shi button[data-id=b_ruby]'); await pg.waitForTimeout(300); ok(await pg.evaluate(() => document.querySelector('#md').dataset.k) === 'buy', 'confirm opens');
   await pg.screenshot({ path: '/tmp/claude-0/shots/shop_confirm.png' }); await pg.click('#byY'); await pg.waitForTimeout(800);
   const st = await pg.evaluate(() => [__bk.P.coins, (__bk.P.own || []).join()]); ok(st[0] === 1000 && /b_ruby/.test(st[1]), 'bought in UI ' + st);
