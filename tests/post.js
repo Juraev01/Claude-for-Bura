@@ -22,6 +22,7 @@ const srv = http.createServer((req, res) => {
   await new Promise(r => setTimeout(r, 1500));
   const prev = sent.filter(x => x.m === 'sendMessage' && x.chat_id === 7).pop();
   assert(prev && prev.text.indexOf('http') < 0, 'в превью нет голых ссылок: ' + (prev && prev.text));
+  assert(!/Играть:|Чат:/.test(prev.text), 'подписи «Играть:» и «Чат:» убраны: ' + prev.text);
   const kb = prev.reply_markup.inline_keyboard;
   assert.strictEqual(kb[0][0].text, '🎮 Играть'); assert.strictEqual(kb[1][0].text, '💬 Чат игроков'); assert.strictEqual(kb[1][1].text, '🔗 Сайт');
   assert(kb[kb.length - 1][0].callback_data.startsWith('pub:'));

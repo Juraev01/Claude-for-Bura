@@ -7,10 +7,15 @@ function buttonize(text, entities) {
   const cuts = [], btns = [], seen = new Set();
   const add = (url, label) => { if (seen.has(url)) return; seen.add(url); const k = LINKS.find(l => l[0].test(url)); btns.push({ text: k ? k[1] : (label ? '🔗 ' + label : '🔗 Открыть').slice(0, 40), url }); };
   for (const e of entities) {
-    if (e.type === 'url') { const u = text.substr(e.offset, e.length); add(/^https?:\/\//i.test(u) ? u : 'https://' + u, ''); let a0 = e.offset; while (a0 > 0 && /[ \t]/.test(text[a0 - 1])) a0--; cuts.push([a0, e.offset + e.length]); }
+    if (e.type === 'url') { const u = text.substr(e.offset, e.length); add(/^https?:\/\//i.test(u) ? u : 'https://' + u, ''); let a0 = e.offset, b0 = e.offset + e.length; while (a0 > 0 && /[ \t]/.test(text[a0 - 1])) a0--;
+      // строка вида «Играть: <ссылка>» или просто ссылка: убираем строку целиком, остаётся одна кнопка
+      const ls = text.lastIndexOf('\n', e.offset - 1) + 1, le = text.indexOf('\n', b0) < 0 ? text.length : text.indexOf('\n', b0), pre = text.slice(ls, e.offset), post = text.slice(b0, le);
+      if (!post.trim() && (!pre.trim() || /^[^\n]{0,25}[:：–—-]\s*$/.test(pre))) { a0 = ls; b0 = Math.min(text.length, le + 1); }
+      cuts.push([a0, b0]); }
     else if (e.type === 'text_link' && e.url) add(e.url, text.substr(e.offset, e.length).trim());
   }
   cuts.sort((a, b) => a[0] - b[0]);
+  for (let i = cuts.length - 1; i > 0; i--) if (cuts[i][0] <= cuts[i - 1][1]) { cuts[i - 1][1] = Math.max(cuts[i - 1][1], cuts[i][1]); cuts.splice(i, 1); }
   const map = i => { let d = 0; for (const [a, b] of cuts) { if (i >= b) d += b - a; else if (i > a) d += i - a; } return i - d; };
   let out = '', pos = 0; for (const [a, b] of cuts) { out += text.slice(pos, a); pos = b; } out += text.slice(pos);
   const ents = []; for (const e of entities) {
