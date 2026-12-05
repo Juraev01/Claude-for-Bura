@@ -407,6 +407,11 @@ function pushAll() {
     else if (o.kind === 'peer' && !o.off) Net.send({ t: 'to', id: o.id, m: { t: 'v', v: withClock(S.G.view(i)), g: S.gid } });
   });
 }
+// ---- время на ход: кольцо вокруг аватара тающей дугой ----
+setInterval(() => {
+  const mt = S && S.mt; if (!mt) return; const left = Math.max(0, mt.left - (performance.now() - mt.rt));
+  $$('#gw .tm').forEach(el => { if (+el.dataset.s !== mt.s) return; el.style.setProperty('--t', (100 * left / mt.all).toFixed(1) + '%'); el.classList.toggle('low', left < 10000); });
+}, 200);
 // ---- шахматные часы: показ ----
 const fmtT = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 setInterval(() => {
@@ -689,7 +694,7 @@ const nameOf = s => (S.seats[s] && S.seats[s].name) || '—';
 const nm = s => s === S.me ? 'Вы' : nameOf(s);
 function gotView(v) {
   if (!assetsOK()) { const s0 = S; s0.pendV = v; if (!s0.pendW) { s0.pendW = 1; needAssets(() => { s0.pendW = 0; if (S === s0 && s0.pendV) { const pv2 = s0.pendV; s0.pendV = null; gotView(pv2); } }); } return; }
-  const pv = S.V; S.V = v; S.me = v.me; S.ck = v.ck ? { c: v.ck.c, r: v.ck.r, rt: performance.now() } : null;
+  const pv = S.V; S.V = v; S.me = v.me; S.ck = v.ck ? { c: v.ck.c, r: v.ck.r, rt: performance.now() } : null; S.mt = v.mt ? { s: v.mt.s, left: v.mt.left, all: v.mt.all, rt: performance.now() } : null;
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
@@ -706,7 +711,7 @@ function panel(s, pos, v) {
   const me = s === S.me;
   const label = S.mode === 'teams' ? (me ? 'Вы' : (s === (S.me + 2) % 4 ? 'Партнёр' : nameOf(s))) : (me ? 'Вы' : nameOf(s));
   const pct = Math.min(100, 100 * pn / v.thr);
-  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}</div>${v.ck && o.kind !== 'bot' && !out ? `<i class="ck" data-s="${s}"></i>` : ''}${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
+  return `<div class="pn${team}${turn ? ' turn' : ''}${out ? ' out' : ''}${me ? ' me' : ''}" aria-label="${esc(label)}: штраф ${pn} из ${v.thr}"><div class="rg" style="--p:${pct}%">${avH(o.ava)}${turn && v.mt && v.mt.s === s ? `<i class="tm" data-s="${s}"></i>` : ''}</div>${v.ck && o.kind !== 'bot' && !out ? `<i class="ck" data-s="${s}"></i>` : ''}${me ? '' : `<div class="nm">${esc(label)}${o.off ? ' ⚠' : ''}</div><div class="cc">${out ? '<span class="ou">выбыл</span>' : cc}</div>`}</div>`;
 }
 function laneH(p, v, isNew, win) {
   const pos = posOf(p.seat), cards = p.cards ? p.cards.map(c => Art.card(c[0], c[1], { tr: c[0] === v.trump })) : Array.from({ length: p.n }, () => Art.back());

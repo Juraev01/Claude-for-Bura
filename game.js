@@ -2,7 +2,7 @@
 // Партия онлайн на сервере: сервер сам раздаёт, принимает ходы, ведёт ботов, часы и автоход для отключившихся.
 // Игроки получают только свои карты (Engine.view), поэтому увидеть чужие карты или подделать итог нельзя.
 const Engine = require('./public/engine.js');
-const MOVE_MS = +process.env.MOVE_MS || 60000; // время на ход, если нет шахматных часов
+const MOVE_MS = +process.env.MOVE_MS || 30000; // время на ход, если нет шахматных часов
 const MC_MS = +process.env.BOT_MC_MS || 80; // «мастер»-бот считает не дольше этого времени на ход: сервер ведёт много партий сразу
 if (Engine.MC) Engine.MC.ms = Math.min(Engine.MC.ms, MC_MS);
 
@@ -35,7 +35,7 @@ class SrvGame {
   }
   // ---- рассылка видов ----
   withClock(v) {
-    if (!this.cfg.clock) return v; const now = Date.now(), r = this.clkRun;
+    if (!this.cfg.clock) { if (this.mk && this.mdl && this.G.phase === 'play') v.mt = { s: this.G.turn, left: Math.max(0, Math.round((this.mdl - Date.now()) / this.sp)), all: MOVE_MS }; return v; } const now = Date.now(), r = this.clkRun;
     v.ck = { c: this.clk.map((x, i) => Math.max(0, r && r.seat === i ? x - (now - r.t0) : x)), r: r ? r.seat : -1 }; return v;
   }
   pushAll() {
@@ -75,7 +75,7 @@ class SrvGame {
   // Не успел: поражение, победа второй стороне. Автомат за человека не ходит.
   moveTimer(seat) {
     if (this.cfg.clock) return; const key = seat + ':' + this.moves;
-    if (this.mk === key) return; clearTimeout(this.mt); this.mk = key;
+    if (this.mk === key) return; clearTimeout(this.mt); this.mk = key; this.mdl = Date.now() + MOVE_MS * this.sp; this.pushAll(); // игроки получают срок хода
     this.mt = setTimeout(() => { if (!this.done && this.G.phase === 'play' && this.G.turn === seat && this.mk === key) this.end(seat, 'time'); }, MOVE_MS * this.sp);
   }
   humanSeats() { return this.seats.map((s, i) => s.kind === 'human' && !s.off ? i : -1).filter(i => i >= 0); }
