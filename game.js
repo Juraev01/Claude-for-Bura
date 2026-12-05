@@ -108,7 +108,7 @@ class SrvGame {
   // сдача, уход со стола или время: партия заканчивается поражением этого игрока
   end(seat, why) {
     if (this.done || this.G.phase === 'over') return; this.clockSettle();
-    const s = this.seats[seat]; if (s && s.kind === 'human' && (why === 'surrender' || why === 'left')) this.quit.add(s.pid);
+    const s = this.seats[seat]; if (s && s.kind === 'human' && (why === 'surrender' || why === 'left' || why === 'time')) this.quit.add(s.pid);
     if (this.G.forfeit(seat, why)) { this.pushAll(); this.drive(); }
   }
   leave(pid, why) { const seat = this.seatOf(pid); if (seat >= 0) this.end(seat, why || 'left'); }
