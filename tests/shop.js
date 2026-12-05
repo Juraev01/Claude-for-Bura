@@ -4,7 +4,7 @@ const TOKEN = '123:SHTOKEN', DIR = '/tmp/shop_data'; fs.rmSync(DIR, { recursive:
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
 fs.mkdirSync(DIR, { recursive: true });
-fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: { profile: { name: 'Аня', ava: 'g:1', coins: 10000, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] }, 2: { profile: { name: 'Боря', ava: 'g:2', coins: 500, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] } }));
+fs.writeFileSync(DIR + '/epoch', '2'); fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: { profile: { name: 'Аня', ava: 'g:1', coins: 10000, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] }, 2: { profile: { name: 'Боря', ava: 'g:2', coins: 500, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] } }));
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3123', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const BASE = 'http://localhost:3123', J = (u, b) => fetch(BASE + u, { method: 'POST', body: JSON.stringify(b) }).then(r => r.ok ? r.json() : r.status);
 (async () => {

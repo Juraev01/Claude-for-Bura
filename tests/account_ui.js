@@ -13,7 +13,7 @@ const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3113', 
     const c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
     p.on('pageerror', e => bad.push(e.message));
     await p.route('https://telegram.org/**', r => r.fulfill({ contentType: 'application/javascript', body: `window.Telegram={WebApp:{platform:'ios',initData:${JSON.stringify(INIT)},initDataUnsafe:{user:{first_name:'Тест'}},ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},BackButton:{show(){},hide(){},onClick(){}}}};` }));
-    if (seed) await p.addInitScript(s => localStorage.setItem('bk_pf', JSON.stringify(s)), seed);
+    if (seed) await p.addInitScript(s => { localStorage.setItem('bk_pf', JSON.stringify(s)); localStorage.setItem('bk_ep', '2'); }, seed);
     await p.goto('http://localhost:3113/?fast'); return p;
   };
   const a = await open({ name: 'Мастер', ava: 'g:3', coins: 2500, xp: 340, v: 2, st: { duel: { g: 10, w: 7 } } });
