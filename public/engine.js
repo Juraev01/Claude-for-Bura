@@ -32,7 +32,8 @@
       this.n = this.mode === 'duel' ? 2 : this.mode === 'ffa' ? 3 : 4;
       this.thr = o.thr || 12;
       this.redeal = !!o.redeal;
-      this.rng = o.rng || Math.random;
+      this.rng = o.rng || Math.random; // раздача карт
+      this.brng = o.brng || this.rng; // случайность ботов (отдельно, чтобы раздачи можно было повторить по seed)
       this.alive = Array(this.n).fill(true);
       this.pen = Array(this.mode === 'teams' ? 2 : this.n).fill(0);
       this.eggs = 0; this.round = 0; this.over = null; this.sum = null; this.cb = null; this.trick = null; this.rd = null;
@@ -216,14 +217,14 @@
           const risk = s2 === tr || trumpsLeft === 0 ? 0 : Math.min(1, trumpsLeft / 7);
           const prob = s2 === tr ? 0.9 : 0.95 - 0.5 * risk;
           const v = pts(L) * prob;
-          if (g.rng() < prob && v > bestV) { best = L; bestV = v; }
+          if (g.brng() < prob && v > bestV) { best = L; bestV = v; }
         }
       }
       if (best) return best;
       // изредка выкладываем сразу две-три мелкие карты одной не козырной масти (сброс и маскировка)
       for (let s2 = 0; s2 < 4; s2++) {
         const junk = h.filter(c => c.s === s2 && s2 !== tr && c.r <= 3);
-        if (junk.length >= 2 && h.length === 4 && g.rng() < 0.22) return junk.slice(0, junk.length >= 3 && g.rng() < 0.3 ? 3 : 2);
+        if (junk.length >= 2 && h.length === 4 && g.brng() < 0.22) return junk.slice(0, junk.length >= 3 && g.brng() < 0.3 ? 3 : 2);
       }
       return [h.slice().sort((a, b) => cost(a) - cost(b))[0]];
     }
@@ -268,7 +269,7 @@
     const tot = new Float64Array(cand.length); let worlds = 0; const t0 = Date.now();
     while (worlds < MC.worlds && (worlds < MC.min || Date.now() - t0 < MC.ms)) {
       worlds++;
-      const pl = shuf(pool.slice(), g.rng);
+      const pl = shuf(pool.slice(), g.brng);
       const needOpp = oppN - forcedOpp.length, oh = forcedOpp.concat(pl.splice(0, Math.max(0, needOpp)));
       const dk = pl.splice(0, tcIn ? deckN - 1 : deckN);
       const deck = tcIn ? [tcIn, ...dk] : dk;
@@ -276,7 +277,7 @@
         const c = Object.create(Game.prototype);
         const hands = []; hands[seat] = h.slice(); hands[opp] = oh.slice();
         const taken = []; taken[seat] = g.taken[seat].slice(); taken[opp] = g.taken[opp].filter(x => visible.has(key(x)));
-        Object.assign(c, { mode: g.mode, n: 2, thr: g.thr, redeal: false, rng: g.rng, alive: [true, true], pen: g.pen.slice(), eggs: g.eggs, round: g.round, over: null, sum: null, cb: null, rd: null, first: g.first,
+        Object.assign(c, { mode: g.mode, n: 2, thr: g.thr, redeal: false, rng: g.rng, brng: g.brng, alive: [true, true], pen: g.pen.slice(), eggs: g.eggs, round: g.round, over: null, sum: null, cb: null, rd: null, first: g.first,
           hands, taken, tk: g.tk.slice(), deck: deck.slice(), phase: 'play', trump: tr, tc: g.tc, turn: g.turn, lastWinner: g.lastWinner, seen: [], lastDraw: null,
           trick: t ? { leader: t.leader, need: t.need, order: t.order.slice(), plays: t.plays.map(p => ({ seat: p.seat, cards: p.cards.slice(), beat: p.beat })), top: t.top, special: false } : null });
         if (!c.play(seat, cand[i]).ok) { tot[i] -= 1e6; continue; }
@@ -297,13 +298,15 @@
   function botMove(g, seat) {
     const lv = g.level || 'master';
     if (lv === 'master' && g.mode === 'duel' && MC.on !== false && g.n === 2) { try { return mcMove(g, seat); } catch (e) {} }
-    if (lv === 'easy' && g.rng() < 0.35) {
+    if (lv === 'easy' && g.brng() < 0.35) {
       const h = g.hands[seat], t = g.trick;
-      if (!t) { const gr = h.filter(c => c.s === h[Math.floor(g.rng() * h.length)].s), k = 1 + Math.floor(g.rng() * Math.min(2, gr.length)); return gr.slice(0, k); }
-      const cs = combos(h, t.need); return cs[Math.floor(g.rng() * cs.length)];
+      if (!t) { const gr = h.filter(c => c.s === h[Math.floor(g.brng() * h.length)].s), k = 1 + Math.floor(g.brng() * Math.min(2, gr.length)); return gr.slice(0, k); }
+      const cs = combos(h, t.need); return cs[Math.floor(g.brng() * cs.length)];
     }
     return botMoveH(g, seat);
   }
-  const api = { Game, botMove, botMoveH, MC, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
+  // детерминированный генератор по seed (mulberry32): раздачи онлайн-партий можно повторить на сервере
+  const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const api = { prng, Game, botMove, botMoveH, MC, comboOf, wins, beats, combos, pts, key, PT, CN, pf2, pf3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
