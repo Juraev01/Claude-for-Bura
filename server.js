@@ -321,14 +321,14 @@ wss.on('connection', (ws, req) => {
         clearTimeout(old.ht); if (old.host.ws && old.host.ws !== ws) try { old.host.ws.close(); } catch (e) {}
         old.host.ws = ws; role = 'h'; rc = j.code; if (uid) old.huid = uid;
         if (old.sg && !old.sg.done) setTimeout(() => old.sg.setOff('h', false), 50);
-        send(ws, { t: 'created', code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
+        send(ws, { t: 'created', sg: 1, code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
         for (const g of old.guests.values()) send(g.ws, { t: 'host', on: true });
         return;
       }
       if (rooms.size > 500) return send(ws, { t: 'err', e: 'busy' });
       const c = code(), token = rnd(12);
       rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null, stake: STAKES.includes(j.stake) ? j.stake : 0, pot: 0, settled: true, stakers: [] });
-      rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
+      rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', sg: 1, code: c, token, peers: [] });
     }
     if (j.t === 'join' && !role) {
       const r = typeof j.code === 'string' && rooms.get(j.code.toUpperCase());

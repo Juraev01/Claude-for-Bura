@@ -127,7 +127,7 @@ function rxHost(seat, e) {
 function rxSend(e) {
   if (!rxOn() || !RX.some(r => r.id === e && r.free)) return; const now = Date.now(); if (now < (S.rxT || 0)) return;
   S.rxT = now + RXCD; rxClose(); const em = $('#emo'); em.classList.add('cd'); const s0 = S; setTimeout(() => { if (S === s0) em.classList.remove('cd'); }, RXCD);
-  rxShow(S.me, e); if (S.role === 'host') rxHost(S.me, e); else Net.send({ t: 'm', m: { t: 'rx', e } });
+  rxShow(S.me, e); if (S.srv) gsend({ t: 'rx', e }); else if (S.role === 'host') rxHost(S.me, e); else Net.send({ t: 'm', m: { t: 'rx', e } });
 }
 $('#emo').onclick = () => { if (!rxOn() || Date.now() < (S.rxT || 0)) return; rxOpen(); };
 $('#rxp').onclick = e => { const b = e.target.closest('.rxb'); if (!b) return; if (b.classList.contains('lk')) return toast('Эти реакции скоро появятся'); rxSend(b.dataset.e); };
@@ -397,6 +397,9 @@ function newGame() {
   else begin(null);
 }
 const lg = e => { if (S && S.lg) S.lg.push(e); };
+// партия на сервере: игроки (и хозяин тоже) только отправляют действия и получают свой вид
+const viaSrv = () => !!(S && (S.role === 'guest' || S.srv));
+const gsend = m => Net.send(S.role === 'host' ? { t: 'act', m } : { t: 'm', m });
 function pushAll() {
   if (!S || !S.G) return;
   S.seats.forEach((o, i) => {
@@ -477,12 +480,14 @@ function startHostNet(mode) {
 }
 function hostMsg(j) {
   if (!S || S.role !== 'host') return;
-  if (j.t === 'created') sendLook();
+  if (j.t === 'created') { sendLook(); S.sgOK = !!j.sg; }
+  if (j.t === 'gm') return gameMsg(j.m);
   if (j.t === 'seed') { if (S.seedCb && String(S.gid) === String(j.gid)) { const cb = S.seedCb; S.seedCb = null; cb(j.seed == null ? null : j.seed); } return; }
   if (j.t === 'escrow') return escrowReply(j);
   if (j.t === 'bal') return bal(j);
   if (j.t === 'settled') return settled(j);
   if (j.t === 'cr') return crMsg(j);
+  if (j.t === 'err' && j.e === 'start') { toast('Не удалось начать партию'); S.started = false; S.srv = false; Net.send({ t: 'lock', v: false }); lobbyUI(); return; }
   if (j.t === 'err') { toast(j.e === 'file' ? 'Онлайн работает только с сервера' : 'Сервер занят'); if (!S.code) { endSession(); scr('home'); } return; }
   if (j.t === 'created') {
     S.code = j.code; ss.set('bk_room', { role: 'h', code: j.code, token: j.token });
@@ -495,6 +500,7 @@ function hostMsg(j) {
       });
       if (!S.started) S.seats.forEach((x, i) => { if (x.kind === 'peer' && !ids.has(x.id)) S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; });
     }
+    if (S.started && S.srv) return;
     if (S.started) { sendGo(); pushAll(); drive(); sendFin(); } else { lobbyUI(); broadcastLobby(); } return;
   }
   if (j.t === 'peer') {
@@ -506,11 +512,12 @@ function hostMsg(j) {
         o = S.seats[i] = { kind: 'peer', id: j.id, name: 'Гость', ava: 'g:3' };
       }
       o.off = false;
-      if (S.started) { sendGo(j.id); pushAll(); drive(); } else { broadcastLobby(); autoStart(); }
+      if (S.started && S.srv) { /* сервер сам вернёт игрока в партию */ } else if (S.started) { sendGo(j.id); pushAll(); drive(); } else { broadcastLobby(); autoStart(); }
     } else if (o) {
       if (!S.started) { const i = S.seats.indexOf(o); S.seats[i] = { kind: 'empty', name: 'Свободно', ava: '' }; broadcastLobby(); autoStart(); }
       else {
         o.off = true; if (j.gone) o.gone = true; const si = S.seats.indexOf(o); S.ready.delete(si);
+        if (S.srv) return;
         if (j.gone && S.G && S.G.phase !== 'over') { clockSettle(); if (S.G.forfeit(si, 'left')) lg(['f', si, 'left']); pushAll(); drive(); return; }
         checkReady(); drive(); pushAll();
       }
@@ -519,7 +526,8 @@ function hostMsg(j) {
   }
   if (j.t === 'm' && j.m && typeof j.m === 'object') {
     const i = S.seats.findIndex(x => x.id === j.from); if (i < 0) return; const o = S.seats[i];
-    if (j.m.t === 'hello') { o.name = cleanName(j.m.name || 'Гость'); o.ava = safeAva(j.m.ava, o.name); if (!S.started) broadcastLobby(); else sendGo(); }
+    if (j.m.t === 'hello') { o.name = cleanName(j.m.name || 'Гость'); o.ava = safeAva(j.m.ava, o.name); if (!S.started) broadcastLobby(); else if (!S.srv) sendGo(); }
+    else if (S.srv) { if (j.m.t === 'rematch') { (S.rm = S.rm || new Set()).add(i); toast(nm(i) + ' предлагает реванш'); const a = $('#again'); if (a) a.textContent = 'Реванш · просят: ' + S.rm.size; } }
     else if (j.m.t === 'rx') rxHost(i, j.m.e);
     else if (S.started) hostAct(i, j.m);
   }
@@ -582,7 +590,15 @@ function doStart() {
   const nm = new Set(); S.seats.forEach(o => { if (o.kind === 'bot') { while (nm.has(o.name) || S.seats.some(x => x !== o && x.name === o.name)) o.name = BN[Math.floor(Math.random() * BN.length)]; nm.add(o.name); } });
   S.me = S.seats.findIndex(o => o.kind === 'me');
   S.started = true; S.cd = null; clearInterval(S.cdt); Net.send({ t: 'lock', v: true });
+  if (S.sgOK) { S.srv = true; srvStart(); return; }
   newGame(); sendGo(); pushAll(); scr('game'); fit();
+}
+// партию ведёт сервер: отправляем состав стола и настройки, дальше только получаем виды
+function srvStart() {
+  S.gid = ++gidC + Date.now() % 100000; S.counted = false; S.crd = null; S.settle = null; S.rm = null; S.escBusy = false;
+  const cf = S.cfg || { thr: ST.thr, redeal: ST.redeal, clock: 0 };
+  const seats = S.seats.map(o => o.kind === 'me' ? { id: 'h', name: cleanName(P.name), ava: myAva() } : (o.kind === 'peer' && !o.gone) ? { id: o.id, name: cleanName(o.name), ava: safeAva(o.ava, o.name) } : { kind: 'bot', name: cleanName(o.name), ava: safeAva(o.ava, o.name) });
+  Net.send({ t: 'start', mode: S.mode, gid: String(S.gid), cfg: { thr: cf.thr, redeal: !!cf.redeal, clock: cf.clock || 0, lv: ST.lv }, seats });
 }
 
 // ---- онлайн: гость ----
@@ -613,7 +629,12 @@ function guestMsg(j) {
   const m = j.m;
   if (m.t === 'who') { Net.send({ t: 'm', m: { t: 'hello', name: P.name, ava: myAva() } }); return; }
   if (m.t === 'lob') { if (m.cfg) S.cfg = m.cfg; S.cd = m.cd == null ? null : m.cd; S.mode = m.mode; S.n = MODES[m.mode] ? MODES[m.mode].n : 2; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = false; lobbyUI(); if ($('#gw').hidden) scr('lobby'); }
-  else if (m.t === 'go') { if (m.cfg) S.cfg = m.cfg; S.mode = m.mode; S.n = MODES[m.mode].n; S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if ($('#gw').hidden) { scr('game'); fit(); } }
+  else gameMsg(m);
+}
+// сообщения партии: от сервера приходят и гостю, и хозяину
+function gameMsg(m) {
+  if (!S || !m) return;
+  if (m.t === 'go') { if (m.cfg) S.cfg = { ...(S.cfg || {}), ...m.cfg }; S.mode = m.mode; S.n = MODES[m.mode].n; if (S.role === 'guest') S.seats = (m.seats || []).map(o => ({ ...o, name: cleanName(o.name), ava: o.ava ? safeAva(o.ava, o.name) : '' })); S.me = m.you; S.started = true; if (S.role === 'host') S.srv = true; if ($('#gw').hidden) { scr('game'); fit(); } }
   else if (m.t === 'rx') rxShow(m.s, m.e);
   else if (m.t === 'ck') { if (m.ck) S.ck = { c: m.ck.c, r: m.ck.r, rt: performance.now() }; }
   else if (m.t === 'v') { if (S.gid !== m.g) { S.gid = m.g; S.seen = new Set(); S.prevHand = new Set(); S.prevV = null; S.sel = new Set(); S.counted = false; S.crd = null; } if ($('#gw').hidden) { scr('game'); fit(); } gotView(m.v); }
@@ -672,7 +693,7 @@ function gotView(v) {
   // эффекты "сбор взятки": было на столе, теперь нет
   let sweep = null;
   if (pv && pv.trick && (!v.trick || v.round !== pv.round || trickId(pv) !== trickId(v)) && pv.trick.winner != null && v.phase !== 'new') sweep = { from: $('#pit').innerHTML, to: pv.trick.winner };
-  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); const quit = !won && v.over && ['surrender', 'left', 'time'].includes(v.over.why) && (v.over.losers || []).includes(v.me); S.reward = quit ? [0, 0] : stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host') sendFin(); dqGame(won); }
+  if (v.phase === 'over' && !S.counted) { S.counted = true; const k = P.st[S.mode] || (P.st[S.mode] = { g: 0, w: 0 }); k.g++; const won = v.over && v.over.winners.includes(v.me); if (won) k.w++; const stk = S.cfg && S.cfg.stake > 0; const liveG = (S.role === 'host' || S.role === 'guest') && humanN() >= 2, bx = ST.lv === 'master' ? 15 : ST.lv === 'normal' ? 10 : 5, xpG = liveG ? (won ? 20 : 5) : (won ? bx : 2); const quit = !won && v.over && ['surrender', 'left', 'time'].includes(v.over.why) && (v.over.losers || []).includes(v.me); S.reward = quit ? [0, 0] : stk ? [0, xpG] : won ? [100, xpG] : [20, xpG]; P.coins += S.reward[0]; if (Acct.on()) P.pend = (P.pend || 0) + S.reward[0]; P.xp += S.reward[1]; savP(); if (S.role === 'host' && !S.srv) sendFin(); dqGame(won); }
   render(v, sweep);
 
 }
@@ -769,7 +790,7 @@ $('#act').onclick = () => {
   if (!v.trick && cards.some(c => c[0] !== cards[0][0])) return toast('Ходить можно картами одной масти');
   if (v.trick && cards.length !== v.trick.need) return toast(`Нужно карт: ${v.trick.need}`);
   S.sel = new Set();
-  if (S.role === 'guest') { Net.send({ t: 'm', m: { t: 'play', cards } }); $('#act').disabled = true; }
+  if (viaSrv()) { gsend({ t: 'play', cards }); $('#act').disabled = true; }
   else hostAct(S.me, { t: 'play', cards });
 };
 
@@ -782,9 +803,9 @@ function summary(v) {
   const lbl = v.over ? 'Итоги' : 'Дальше';
   openM(`<div class="sheet"><h2 class="gold">Партия ${v.round}</h2><div class="srs">${rows}</div>${notes}<button class="btn g" id="nxt" style="width:100%;margin-top:14px">${lbl}</button><div class="hint" id="rdy"></div></div>`, 'sum');
   m.dataset.r = String(v.round) + ':' + v.phase;
-  $('#nxt').onclick = () => { $('#nxt').disabled = true; if (S.role === 'guest') Net.send({ t: 'm', m: { t: 'ready' } }); else { S.ready.add(S.me); checkReady(); updReady(); } };
+  $('#nxt').onclick = () => { $('#nxt').disabled = true; if (viaSrv()) gsend({ t: 'ready' }); else { S.ready.add(S.me); checkReady(); updReady(); } };
 }
-function updReady() { const r = $('#rdy'); if (!r || !S) return; if (S.role !== 'guest') { const h = humanSeats(), k = h.filter(s => S.ready.has(s)).length; r.textContent = S.ready.has(S.me) && h.length > 1 ? `Готовы: ${k} из ${h.length}` : ''; } }
+function updReady() { const r = $('#rdy'); if (!r || !S) return; if (!viaSrv()) { const h = humanSeats(), k = h.filter(s => S.ready.has(s)).length; r.textContent = S.ready.has(S.me) && h.length > 1 ? `Готовы: ${k} из ${h.length}` : ''; } }
 function finale(v) {
   const m = $('#md'); if (m.dataset.k === 'fin') return; S.lastFin = v;
   const win = v.over && v.over.winners.includes(v.me);
@@ -792,7 +813,7 @@ function finale(v) {
   const lo = v.over ? esc(v.over.losers.map(nm).join(' + ')) : '', why = v.over && v.over.why ? `<p style="color:#f0a0a0;margin:0 0 6px">${{ time: 'Время хода истекло: ', left: 'Покинул стол: ', surrender: 'Сдался: ' }[v.over.why] || ''}${lo}</p>` : '';
   openM(`<div class="sheet" style="text-align:center"><div class="big gold">${win ? 'Победа!' : 'Поражение'}</div>${why}<p style="color:var(--mut);margin:0 0 6px">Победитель: ${esc(names)}</p><div class="fin${win ? '' : ' lose'}"><i></i></div>` +
     `<p style="color:var(--gold2);margin:0 0 10px">${S.cfg && S.cfg.stake ? `<span id="stk">${stkText()}</span>` : `+${S.reward ? S.reward[0] : 0}${CI}`} · +${S.reward ? S.reward[1] : 0} опыта<span id="crd">${crText()}</span></p>` + (S.role === 'guest' ? '<button class="btn g" id="rmq" style="width:100%;margin-bottom:10px">Реванш?</button>' : `<button class="btn g" id="again" style="width:100%;margin-bottom:10px">${S.code ? 'Реванш' : 'Играть ещё'}</button>`) + '<button class="btn o" id="tomenu" style="width:100%">В меню</button></div>', 'fin');
-  const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { if (S.escBusy) return; S.escBusy = true; const s0 = S; withEscrow(() => { S.escBusy = false; S.rm = null; S.settle = null; closeM(); newGame(); sendGo(); pushAll(); }); setTimeout(() => { if (S === s0) S.escBusy = false; }, 4000); }; }
+  const a = $('#again'); if (a) { if (S.rm && S.rm.size) a.textContent = 'Реванш · просят: ' + S.rm.size; a.onclick = () => { if (S.escBusy) return; S.escBusy = true; const s0 = S; withEscrow(() => { S.escBusy = false; S.rm = null; S.settle = null; closeM(); if (S.srv) srvStart(); else { newGame(); sendGo(); pushAll(); } }); setTimeout(() => { if (S === s0) S.escBusy = false; }, 4000); }; }
   const rq = $('#rmq'); if (rq) rq.onclick = () => { Net.send({ t: 'm', m: { t: 'rematch' } }); rq.disabled = true; rq.textContent = 'Реванш предложен'; };
   $('#tomenu').onclick = leave;
   if (S.code && Acct.on()) { const h = document.createElement('button'); h.className = 'btn o'; h.style.cssText = 'width:100%;margin-top:10px'; h.textContent = 'Игроки за столом: в друзья'; h.onclick = () => friendsM('recent', null, 'fin'); $('#tomenu').after(h); }
@@ -930,7 +951,7 @@ function surrenderM() {
   const stk = S.cfg && S.cfg.stake > 0;
   openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Сдаться?</h2><p class="hint">${stk ? 'Вы проиграете партию и ставку ' + S.cfg.stake + ' монет.' : 'Партия будет засчитана как поражение.'}</p><button class="btn o" id="surY" style="width:100%;margin-top:10px">Сдаться</button><button class="btn g" id="surN" style="width:100%;margin-top:10px">Продолжить игру</button></div>`, 'sur');
   $('#surN').onclick = closeM;
-  $('#surY').onclick = () => { closeM(); if (!S || !S.G && S.role !== 'guest') return; if (S.role === 'guest') Net.send({ t: 'm', m: { t: 'surrender' } }); else hostAct(S.me, { t: 'surrender' }); };
+  $('#surY').onclick = () => { closeM(); if (!S || !S.G && !viaSrv()) return; if (viaSrv()) gsend({ t: 'surrender' }); else hostAct(S.me, { t: 'surrender' }); };
 }
 $('#sur').onclick = surrenderM;
 $('#meBtn').onclick = profileM;
