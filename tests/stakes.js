@@ -22,22 +22,38 @@ const last = (w, t) => [...w.msgs].reverse().find(m => m.t === t);
   const b = await conn(); b.send(JSON.stringify({ t: 'join', code, initData: B })); await wait(300); ok(last(b, 'joined'), 'rich guest joined');
   a.send(JSON.stringify({ t: 'escrow' })); await wait(300); const e = last(a, 'escrow'); ok(e && e.ok && e.pot === 200, 'escrow ok ' + JSON.stringify(e));
   ok((await bal(A)) === 900 && (await bal(B)) === 900, 'stakes withdrawn');
-  a.send(JSON.stringify({ t: 'fin', winners: ['g1'] })); await wait(300);
+  // итог проверяется сервером по журналу: хозяин сдался, значит выиграл гость
+  const SEATS = ['h', 'g1'], FIN = (gid, w, log) => ({ t: 'fin', gid, winners: w, seats: SEATS, log });
+  a.send(JSON.stringify({ t: 'gs', gid: 's1', mode: 'duel', players: ['h', 'g1'] })); await wait(150);
+  a.send(JSON.stringify(FIN('s1', ['g1'], [['f', 0, 'surrender']]))); await wait(300);
   ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'winner takes pot: ' + (await bal(A)) + '/' + (await bal(B)));
   ok(last(b, 'settled')?.net === 100 && last(a, 'settled')?.net === -100, 'settled messages');
-  a.send(JSON.stringify({ t: 'fin', winners: ['g1'] })); await wait(200); ok((await bal(B)) === 1100, 'settle is idempotent');
-  // 2. реванш, победили боты: ставки возвращаются
-  a.send(JSON.stringify({ t: 'escrow' })); await wait(300); a.send(JSON.stringify({ t: 'fin', winners: [] })); await wait(300);
-  ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'bots win -> refund');
+  a.send(JSON.stringify(FIN('s1', ['g1'], [['f', 0, 'surrender']]))); await wait(200); ok((await bal(B)) === 1100, 'settle is idempotent');
+  // 2. подделка итога: хозяин сдался, но объявил победителем себя. Сервер повторяет партию, хозяин проигрывает
+  a.send(JSON.stringify({ t: 'escrow' })); await wait(300);
+  a.send(JSON.stringify({ t: 'gs', gid: 's2', mode: 'duel', players: ['h', 'g1'] })); await wait(150);
+  a.send(JSON.stringify(FIN('s2', ['h'], [['f', 0, 'surrender']]))); await wait(300);
+  ok((await bal(A)) === 800 && (await bal(B)) === 1200, 'forged fin -> host loses the pot: ' + (await bal(A)) + '/' + (await bal(B)));
+  // 2b. гость не сдавался, а хозяин сообщил о его сдаче: подделка
+  a.send(JSON.stringify({ t: 'escrow' })); await wait(300);
+  a.send(JSON.stringify({ t: 'gs', gid: 's2b', mode: 'duel', players: ['h', 'g1'] })); await wait(150);
+  a.send(JSON.stringify(FIN('s2b', ['h'], [['f', 1, 'surrender']]))); await wait(300);
+  ok((await bal(A)) === 700 && (await bal(B)) === 1300, 'forged guest surrender -> host loses: ' + (await bal(A)) + '/' + (await bal(B)));
+  // 2c. гость действительно сдался (сообщение прошло через сервер): хозяин выигрывает
+  a.send(JSON.stringify({ t: 'escrow' })); await wait(300);
+  a.send(JSON.stringify({ t: 'gs', gid: 's2c', mode: 'duel', players: ['h', 'g1'] })); await wait(150);
+  b.send(JSON.stringify({ t: 'm', m: { t: 'surrender' } })); await wait(150);
+  a.send(JSON.stringify(FIN('s2c', ['h'], [['f', 1, 'surrender']]))); await wait(300);
+  ok((await bal(A)) === 800 && (await bal(B)) === 1200, 'real guest surrender -> host wins: ' + (await bal(A)) + '/' + (await bal(B)));
   // 3. хозяин ушёл до конца: проигрывает
-  a.send(JSON.stringify({ t: 'escrow' })); await wait(300); ok((await bal(A)) === 800, 'escrow again'); a.send(JSON.stringify({ t: 'close' })); await wait(300);
-  ok((await bal(A)) === 800 && (await bal(B)) === 1200, 'host leaves mid-game -> guest wins pot: ' + (await bal(A)) + '/' + (await bal(B)));
+  a.send(JSON.stringify({ t: 'escrow' })); await wait(300); ok((await bal(A)) === 700, 'escrow again'); a.send(JSON.stringify({ t: 'close' })); await wait(300);
+  ok((await bal(A)) === 700 && (await bal(B)) === 1300, 'host leaves mid-game -> guest wins pot: ' + (await bal(A)) + '/' + (await bal(B)));
   // 4. гость вышел посреди игры: теряет право на банк
   const a2 = await conn(); a2.send(JSON.stringify({ t: 'create', initData: A, stake: 100 })); await wait(200); const code2 = last(a2, 'created').code;
   const b2 = await conn(); b2.send(JSON.stringify({ t: 'join', code: code2, initData: B })); await wait(300);
-  a2.send(JSON.stringify({ t: 'escrow' })); await wait(300); b2.send(JSON.stringify({ t: 'leave' })); await wait(300);
-  a2.send(JSON.stringify({ t: 'fin', winners: ['g1'] })); await wait(300);
-  ok((await bal(A)) === 900 && (await bal(B)) === 1100, 'leaver forfeits: ' + (await bal(A)) + '/' + (await bal(B)));
+  a2.send(JSON.stringify({ t: 'escrow' })); await wait(300); a2.send(JSON.stringify({ t: 'gs', gid: 's4', mode: 'duel', players: ['h', 'g1'] })); await wait(150); b2.send(JSON.stringify({ t: 'leave' })); await wait(300);
+  a2.send(JSON.stringify({ t: 'fin', gid: 's4', winners: ['h'], seats: SEATS, log: [['f', 1, 'left']] })); await wait(300);
+  ok((await bal(A)) === 800 && (await bal(B)) === 1200, 'leaver forfeits: ' + (await bal(A)) + '/' + (await bal(B)));
   // 5. заработок в играх с ботами прибавляется на сервере
   const r5 = await post('/api/profile', { initData: C, profile: { name: 'x', ava: 'g:0', coins: 999999, xp: 0, st: {} }, rev: 1, earn: 120 });
   ok(r5.profile.coins === 170, 'client cannot set coins, only earn: ' + r5.profile.coins);

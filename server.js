@@ -30,7 +30,7 @@ function body(req, res, cb, max) {
   req.on('data', d => { b += d; if (b.length > (max || 8000) && !dead) { dead = true; res.writeHead(413); res.end(); req.destroy(); } });
   req.on('end', () => { if (dead) return; try { cb(JSON.parse(b)); } catch (e) { res.writeHead(400); res.end('bad'); } });
 }
-const Shop = require('./public/shop.js');
+const Shop = require('./public/shop.js'), Verify = require('./verify.js');
 const Acc = require('./accounts')(DATA), BOT_TOKEN = process.env.BOT_TOKEN || '';
 process.on('SIGTERM', () => { try { Acc.flush(); } catch (e) { } });
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -187,9 +187,30 @@ const MIN_RATED_MS = process.env.RATED_MIN_MS !== undefined ? +process.env.RATED
 const CR_WIN = { duel: 1, ffa: 3, teams: 2 }, CR_LOSE = { duel: 1, ffa: 1, teams: 2 };
 function crownNotify(r, m, d) { const b0 = Acc.addCrowns(m.uid, 0), cr = Acc.addCrowns(m.uid, d); d = cr - b0; const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, { t: 'cr', cr, d }); }
 function gameStart(r, j) {
-  r.game = null; r.gt0 = Date.now(); if (!CR_WIN[j.mode] || !Array.isArray(j.players)) return;
+  r.game = null; r.gt0 = Date.now(); const noSeed = () => send(r.host.ws, { t: 'seed', gid: j.gid, seed: null });
+  if (!CR_WIN[j.mode] || !Array.isArray(j.players)) return noSeed();
   const pl = [...new Set(j.players.filter(x => typeof x === 'string'))].slice(0, 4).map(pid => ({ pid, uid: pid === 'h' ? r.huid : (r.guests.get(pid) || {}).uid })).filter(m => m.uid && Acc.exists(m.uid));
-  if (pl.length >= 2 && typeof j.gid === 'string') r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false };
+  if (pl.length >= 2 && typeof j.gid === 'string') {
+    // seed раздач выдаёт сервер: хозяин не может подобрать выгодную раздачу, а сервер потом повторит партию и проверит итог
+    const seed = crypto.randomInt(2 ** 32), raw = new Set(j.players.filter(x => typeof x === 'string').slice(0, 4));
+    r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false, seed, thr: Number.isInteger(j.thr) && j.thr >= 1 && j.thr <= 99 ? j.thr : 12, redeal: !!j.redeal, clock: Math.max(0, Math.min(3600, +j.clock || 0)), raw, gm: [], off: new Set() };
+    return send(r.host.ws, { t: 'seed', gid: j.gid, seed });
+  }
+  noSeed();
+}
+// итог партии: сервер повторяет её по журналу; подделка итога не проходит
+function finish(r, j) {
+  const g = r.game; if (!Array.isArray(j.winners)) return;
+  if (!g || g.done || g.gid !== String(j.gid).slice(0, 20)) { if (r.pot > 0 && !r.settled) refund(r); return; }
+  const v = Verify({ seed: g.seed, mode: g.mode, thr: g.thr, redeal: g.redeal, clock: g.clock, pl: g.raw, gm: g.gm, off: g.off }, j);
+  if (v.ok) { gameFin(r, { gid: j.gid, winners: v.winners }); return settle(r, v.winners); }
+  g.done = true; console.log('verify failed:', v.why, 'room', [...rooms].find(([, x]) => x === r)?.[0]);
+  alertAdmin('verify', '⚠️ Итог онлайн-партии не прошёл проверку (' + v.why + '). Ставка: ' + (r.stake || 0) + '.');
+  // клиенты, открытые до обновления, журнал не присылают: два дня возвращаем ставки, потом это считается подделкой
+  if (v.why === 'noseed' || (!Array.isArray(j.log) && Date.now() < Date.parse('2026-12-08T00:00:00Z'))) return refund(r);
+  // подделка или сбой у хозяина: он проигрывает, оставшиеся делят банк
+  const hm = g.pl.find(m => m.pid === 'h'); if (hm) crownNotify(r, hm, -CR_LOSE[g.mode]);
+  if (r.pot > 0 && !r.settled) settle(r, r.stakers.filter(m => m.pid !== 'h' && !m.gone).map(m => m.pid));
 }
 function gameFin(r, j) {
   const g = r.game; if (!g || g.done || g.gid !== j.gid || !Array.isArray(j.winners)) return; g.done = true;
@@ -218,7 +239,7 @@ function closeRoom(c, why) {
 }
 function dropGuest(r, id, gone) {
   const g = r.guests.get(id); if (!g) return;
-  clearTimeout(g.t); r.guests.delete(id);
+  clearTimeout(g.t); r.guests.delete(id); if (r.game && !r.game.done) r.game.off.add(id);
   const sm = r.stakers && r.stakers.find(m => m.pid === id); if (sm && !r.settled) sm.gone = true;
   send(r.host.ws, { t: 'peer', id, on: false, gone: true });
 }
@@ -272,7 +293,11 @@ wss.on('connection', (ws, req) => {
     }
     const r = rooms.get(rc); if (!r || !role) return;
     if (role === 'g') {
-      if (j.t === 'm') return send(r.host.ws, { t: 'm', from: gid, m: j.m });
+      if (j.t === 'm') {
+        const g = r.game, m = j.m; // ходы гостей запоминаем: итог проверяется по ним
+        if (g && !g.done && m && typeof m === 'object' && (m.t === 'play' || m.t === 'surrender') && g.gm.length < 3000) g.gm.push({ pid: gid, t: m.t, c: m.t === 'play' && Array.isArray(m.cards) ? JSON.stringify(m.cards.slice(0, 4)) : '' });
+        return send(r.host.ws, { t: 'm', from: gid, m });
+      }
       if (j.t === 'leave') { dropGuest(r, gid); role = null; try { ws.close(); } catch (e) {} }
       return;
     }
@@ -289,7 +314,7 @@ wss.on('connection', (ws, req) => {
     if (j.t === 'cfg') { if (!r.locked && STAKES.includes(j.stake)) r.stake = j.stake; return; }
     if (j.t === 'escrow') { const e = escrow(r); return send(ws, { t: 'escrow', ...e, who: e.who }); }
     if (j.t === 'gs') return gameStart(r, j);
-    if (j.t === 'fin') { if (Array.isArray(j.winners)) { gameFin(r, j); settle(r, j.winners.filter(x => typeof x === 'string').slice(0, 4)); } return; }
+    if (j.t === 'fin') return finish(r, j);
     if (j.t === 'kick') { const g = r.guests.get(j.id); if (g) { send(g.ws, { t: 'closed', why: 'kick' }); dropGuest(r, j.id); } return; }
     if (j.t === 'close') return closeRoom(rc, 'host');
   });
@@ -300,7 +325,7 @@ wss.on('connection', (ws, req) => {
       r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 300e3);
     } else if (role === 'g') {
       const g = r.guests.get(gid);
-      if (g && g.ws === ws) { send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid), 120e3); }
+      if (g && g.ws === ws) { if (r.game && !r.game.done) r.game.off.add(gid); send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid), 120e3); }
     }
   });
   ws.on('error', () => {});
