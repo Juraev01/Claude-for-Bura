@@ -17,7 +17,7 @@ module.exports = function startBot(opts) {
     if (!j.ok) { const e = new Error(method + ': ' + (j.description || r.status)); e.code = j.error_code || r.status; throw e; }
     return j.result;
   }
-  const kb = text => ({ inline_keyboard: [[{ text: text || '🎴 Играть', web_app: { url: app } }]] });
+  const kb = text => ({ inline_keyboard: [[{ text: text || '🎴 Играть', web_app: { url: app } }], [{ text: '📣 Новости', url: 'https://t.me/burkozel_news' }, { text: '💬 Чат игроков', url: 'https://t.me/burkozel_chat' }]] });
   let bannerId = null;
   // Telegram кэширует картинки по адресу: меняем адрес при смене файла, чтобы подхватился новый баннер
   const bannerVer = () => { try { return require('crypto').createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', 'promo', 'banner.jpg'))).digest('hex').slice(0, 8); } catch (e) { return '1'; } };
