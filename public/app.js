@@ -20,7 +20,7 @@ $('#defs').innerHTML = Art.DEFS;
 // ---------- Telegram Mini App ----------
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined && (Telegram.WebApp.platform && Telegram.WebApp.platform !== 'unknown' || Telegram.WebApp.initData) ? Telegram.WebApp : null;
 const CI = '<svg class="ci" viewBox="0 0 32 32"><use href="#coin"/></svg>';
-const TG_LINK = 'https://t.me/KozelBuraBot/Bura';
+let TG_LINK = 'https://t.me/KozelBuraBot/Bura';
 const tg = f => { try { return TG && f(TG); } catch (e) { rep(e); } };
 tg(w => { w.ready(); w.expand(); w.setHeaderColor && w.setHeaderColor('#0a1220'); w.setBackgroundColor && w.setBackgroundColor('#0a1220'); w.disableVerticalSwipes && w.disableVerticalSwipes(); });
 const tgStart = () => {
@@ -236,7 +236,7 @@ function dqGame(won) {
 // ---------- магазин ----------
 const fmtN = n => n.toLocaleString('ru-RU');
 let STARS_ON = false;
-async function starsPull() { try { const r = await fetch('/api/stars'); const j = r.ok ? await j0(r) : null; STARS_ON = !!(j && j.on); } catch (e) { } }
+async function starsPull() { try { const r = await fetch('/api/stars'); const j = r.ok ? await j0(r) : null; STARS_ON = !!(j && j.on); if (j && typeof j.link === 'string' && /^https:\/\/t\.me\/[\w]+\/[\w]+$/.test(j.link)) TG_LINK = j.link; } catch (e) { } }
 const j0 = r => r.json();
 async function starsBuy(it, tab) {
   openM(`<div class="sheet" style="text-align:center"><h2 class="gold">Купить за Звёзды?</h2><div class="shp ${tab}" style="width:120px;margin:0 auto 10px"><img src="${it.img}" alt="" draggable="false"></div><p style="margin:0 0 4px;font-size:17px"><b>${it.name}</b></p><p class="hint" style="margin:0 0 10px">${tab === 'backs' ? 'Рубашка карт' : 'Стол'}: украшение, на игру не влияет</p><button class="btn g" id="byY" style="width:100%">⭐ ${it.stars} · Оплатить</button><p class="hint" style="margin:10px 0 0;font-size:12px">Цифровой товар выдаётся сразу. Возврат не предусмотрен. Если оплата прошла, а товара нет, напишите в поддержку: /paysupport в боте.</p><button class="btn o" id="byN" style="width:100%;margin-top:10px">Отмена</button></div>`, 'buy');

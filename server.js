@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
     });
   }
-  if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON() })); }
+  if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON(), link: process.env.BOT_LINK || null })); }
   // красивое приглашение (картинка + кнопка) для Telegram shareMessage; клиент при неудаче делает обычную ссылку
   if (req.method === 'POST' && u.pathname === '/api/share') {
     if (limited(ip, 'shr', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
