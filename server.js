@@ -185,7 +185,23 @@ const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 
 // ---- ставки в виртуальных монетах: монеты ведёт сервер ----
 const STAKES = [0, 50, 100, 500, 1000];
-function refund(r) { if (r.pot > 0 && !r.settled) { for (const m of r.stakers) { const c = Acc.addCoins(m.uid, r.stake); notify(r, m, { t: 'bal', coins: c }); } } r.pot = 0; r.settled = true; }
+// ---- взносы за столом переживают перезапуск: пока банк не рассчитан, он записан на диск; после перезапуска всем возвращаем ставки ----
+const ESCF = path.join(DATA, 'escrow.json'); let ESC = {};
+try { ESC = JSON.parse(fs.readFileSync(ESCF, 'utf8')) || {}; } catch (e) { ESC = {}; }
+function escSave() { try { fs.writeFileSync(ESCF + '.tmp', JSON.stringify(ESC)); fs.renameSync(ESCF + '.tmp', ESCF); } catch (e) { console.log('escrow save:', e.message); } }
+function escSync(r) {
+  if (!r.eid) r.eid = rnd(5);
+  try { Acc.flush(); } catch (e) { } // монеты на диск раньше записи о банке: после сбоя ставка не пропадёт и не вернётся дважды
+  if (r.pot > 0 && !r.settled) ESC[r.eid] = { t: Date.now(), stake: r.stake, uids: r.stakers.map(m => m.uid) }; else if (ESC[r.eid]) delete ESC[r.eid]; else return;
+  escSave();
+}
+function escRecover() {
+  const ids = Object.keys(ESC); if (!ids.length) return;
+  let n = 0; for (const k of ids) { const e = ESC[k]; for (const uid of e.uids || []) { if (Acc.exists(uid)) { Acc.addCoins(uid, e.stake); n++; } } }
+  ESC = {}; escSave(); console.log('escrow: возвращено ставок после перезапуска:', n);
+  if (n) setTimeout(() => alertAdmin('esc', '↩️ После перезапуска возвращены ставки: ' + n), 4000).unref();
+}
+function refund(r) { if (r.pot > 0 && !r.settled) { for (const m of r.stakers) { const c = Acc.addCoins(m.uid, r.stake); notify(r, m, { t: 'bal', coins: c }); } } r.pot = 0; r.settled = true; escSync(r); }
 function notify(r, m, msg) { const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, msg); }
 function escrow(r) {
   refund(r);
@@ -196,7 +212,7 @@ function escrow(r) {
   const poor = mem.filter(m => Acc.coins(m.uid) < stake);
   if (poor.length) return { ok: false, why: 'coins', who: poor.map(m => m.pid) };
   for (const m of mem) { const c = Acc.addCoins(m.uid, -stake); notify(r, m, { t: 'bal', coins: c }); }
-  r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; return { ok: true, pot: r.pot };
+  r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; escSync(r); return { ok: true, pot: r.pot };
 }
 // ---- короны: только в играх, где за столом не меньше двух живых игроков ----
 const MIN_RATED_MS = process.env.RATED_MIN_MS !== undefined ? +process.env.RATED_MIN_MS : 45e3, MAX_RATED_PER_H = 12;
@@ -244,7 +260,7 @@ function settle(r, winners) {
   const share = pay.length ? Math.floor(r.pot / pay.length) : 0, rest = pay.length ? r.pot - share * pay.length : 0;
   pay.forEach((m, i) => { m.won = share + (i === 0 ? rest : 0); });
   for (const m of r.stakers) { const won = m.won || 0; const c = won ? Acc.addCoins(m.uid, won) : Acc.coins(m.uid); notify(r, m, { t: 'settled', net: won - r.stake, coins: c, stake: r.stake }); }
-  r.pot = 0;
+  r.pot = 0; escSync(r);
 }
 // ---- партия на сервере: сервер ведёт игру, хозяин только собирает стол ----
 const cleanTxt = (t, n) => String(t == null ? '' : t).replace(/[<>&"]/g, '').trim().slice(0, n);
@@ -398,6 +414,7 @@ setInterval(() => {
   const now = Date.now(); for (const [c, r] of rooms) if (now - r.born > 12 * 3600e3) closeRoom(c, 'old');
 }, 25e3).unref();
 
+escRecover();
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
 let stopBot = null;
 // уведомления владельцу в Telegram: не чаще одного раза в 10 минут на одинаковый текст
