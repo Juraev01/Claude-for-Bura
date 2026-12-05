@@ -153,6 +153,15 @@ module.exports = function startBot(opts) {
       const r = await fetch(base + '/bot' + token + '/sendDocument', { method: 'POST', body: f }); const j = await r.json().catch(() => ({})); if (!j.ok) console.log('bot sendFile:', clean(j.description || r.status));
     } catch (e) { console.log('bot sendFile:', clean(e.message)); } }
   };
+  // Красивое приглашение: готовое сообщение с картинкой и кнопкой, которое игрок отправляет в любой чат через Telegram (shareMessage)
+  stop.prepareShare = async (userId, o) => {
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const pic = app.replace(/\/+$/, '') + '/promo/square.jpg?v=' + bannerVer();
+    const r = await call('savePreparedInlineMessage', { user_id: userId, allow_user_chats: true, allow_bot_chats: false, allow_group_chats: true, allow_channel_chats: true,
+      result: { type: 'photo', id: 'i' + Date.now().toString(36), photo_url: pic, thumbnail_url: pic, photo_width: 1024, photo_height: 1024, title: String(o.title).slice(0, 60), caption: o.caption, parse_mode: 'HTML',
+        reply_markup: { inline_keyboard: [[{ text: o.btn, url: o.url }]] } } });
+    return r && r.id;
+  };
   stop.invite = (toId, fromName, code) => {
     const link = (process.env.BOT_LINK || 'https://t.me/KozelBuraBot/Bura') + '?startapp=' + encodeURIComponent(code);
     call('sendMessage', { chat_id: toId, text: '🃏 ' + String(fromName || 'Друг').slice(0, 30) + ' зовёт вас сыграть в Бур-козёл.', reply_markup: { inline_keyboard: [[{ text: '▶️ Сесть за стол', url: link }]] } }).catch(e => console.log('bot invite:', clean(e.message)));

@@ -303,7 +303,20 @@ function homeUI() {
   $('#coinN').textContent = P.coins.toLocaleString('ru-RU'); dqTile();
   $('#topAv').innerHTML = [4, 7, 1, 5].map(n => `<i><img src="ui/av${n}.webp" alt=""></i>`).join('');
 }
+// красивое приглашение: картинка + кнопка через Telegram shareMessage; если нельзя, обычная ссылка (fallback)
+async function shareRich(kind, code, fallback) {
+  try {
+    if (TG && Acct.on() && typeof TG.shareMessage === 'function' && (!TG.isVersionAtLeast || TG.isVersionAtLeast('8.0'))) {
+      const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData: Acct.init(), kind, code }) }).then(x => x.ok ? x.json() : null).catch(() => null);
+      if (r && r.ok && r.id) { TG.shareMessage(r.id); return; }
+    }
+  } catch (e) {}
+  return fallback();
+}
 async function tgInvite() {
+  return shareRich('game', '', tgInviteLink);
+}
+async function tgInviteLink() {
   const url = TG ? TG_LINK : location.origin + location.pathname, text = 'Сыграем в Бур-козёл? Заходи: ';
   if (TG) { tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text))); return; }
   try { if (navigator.share) { await navigator.share({ title: 'Бур-козёл', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -638,12 +651,13 @@ $('#lbS').onclick = e => {
 };
 $('#lbGo').onclick = () => S && S.role === 'host' && hostStart();
 $('#lbBack').onclick = () => { if (S && S.role === 'guest') Net.send({ t: 'leave' }); if (S && S.role === 'host') Net.send({ t: 'close' }); endSession(); history.replaceState(null, '', location.pathname); scr('home'); homeUI(); };
-$('#lbShare').onclick = async () => {
+$('#lbShare').onclick = () => shareRich('room', S.code, lbShareLink);
+async function lbShareLink() {
   const url = TG ? TG_LINK + '?startapp=' + S.code : location.origin + location.pathname + '#r=' + S.code, text = 'Сыграем в Бур-козёл? Заходи: ';
   if (TG) { tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text))); return; }
   try { if (navigator.share) { await navigator.share({ title: 'Бур-козёл', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); } catch (e) { prompt('Скопируйте ссылку', url); }
-};
+}
 
 // ---------- отрисовка игры ----------
 const posOf = s => POS[S.n][(s - S.me + S.n) % S.n];
@@ -886,8 +900,8 @@ async function friendsM(tab, data, from) {
     $('#frNet').onclick = () => from === 'fin' ? back() : modeM('net'); $('#frX').onclick = back; bind(d, tb);
     $('#frLink').onclick = async () => {
       const r = await Acct.social('mylink'); if (!r || !r.code) return toast('Не удалось создать ссылку');
-      const url = TG_LINK + '?startapp=f_' + r.code, text = 'Добавь меня в друзья в Бур-козле: ';
-      tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text)));
+      shareRich('friend', r.code, () => { const url = TG_LINK + '?startapp=f_' + r.code, text = 'Добавь меня в друзья в Бур-козле: ';
+        tg(w => w.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text))); });
     };
   };
   if (data) return draw(data, tab);

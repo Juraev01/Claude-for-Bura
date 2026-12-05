@@ -69,6 +69,22 @@ const server = http.createServer((req, res) => {
     });
   }
   if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON() })); }
+  // красивое приглашение (картинка + кнопка) для Telegram shareMessage; клиент при неудаче делает обычную ссылку
+  if (req.method === 'POST' && u.pathname === '/api/share') {
+    if (limited(ip, 'shr', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
+    return body(req, res, async j => {
+      const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN), out = { ok: false };
+      res.setHeader('Cache-Control', 'no-store');
+      if (!user) { res.writeHead(401); return res.end('auth'); }
+      const nm = String(user.name || 'Друг').replace(/[<>&]/g, '').slice(0, 30), link = process.env.BOT_LINK || 'https://t.me/KozelBuraBot/Bura', code = String(j.code || '');
+      let o = null;
+      if (j.kind === 'game') o = { title: 'Сыграем в Бур-козёл?', caption: '🎴 <b>Бур-козёл</b>\n' + nm + ' зовёт сыграть: дуэль, трое на трое и команды 2×2. Играйте с друзьями или с ботами.', btn: '🎮 Играть', url: link };
+      else if (j.kind === 'room' && /^[A-Z0-9]{5}$/.test(code)) o = { title: 'Садись за стол', caption: '🃏 <b>Бур-козёл</b>\n' + nm + ' зовёт вас за стол. Нажмите кнопку, чтобы сесть играть.', btn: '▶️ Сесть за стол', url: link + '?startapp=' + code };
+      else if (j.kind === 'friend' && /^[a-f0-9]{12}$/.test(code)) o = { title: 'Добавь меня в друзья', caption: '🤝 <b>Бур-козёл</b>\n' + nm + ' приглашает вас дружить в игре. Нажмите кнопку, чтобы добавить друг друга.', btn: '🤝 Добавить в друзья', url: link + '?startapp=f_' + code };
+      if (o && stopBot && stopBot.prepareShare) { try { out.id = await stopBot.prepareShare(Number(user.id), o); out.ok = !!out.id; } catch (e) { console.log('share:', String(e.message).split(BOT_TOKEN).join('***')); } }
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out));
+    });
+  }
   if (req.method === 'POST' && u.pathname === '/api/invoice') {
     if (limited(ip, 'inv', 30, 3600e3)) { res.writeHead(429); return res.end('slow'); }
     return body(req, res, async j => {
