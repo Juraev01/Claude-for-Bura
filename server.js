@@ -30,7 +30,7 @@ function body(req, res, cb, max) {
   req.on('data', d => { b += d; if (b.length > (max || 8000) && !dead) { dead = true; res.writeHead(413); res.end(); req.destroy(); } });
   req.on('end', () => { if (dead) return; try { cb(JSON.parse(b)); } catch (e) { res.writeHead(400); res.end('bad'); } });
 }
-const Shop = require('./public/shop.js'), Verify = require('./verify.js');
+const Shop = require('./public/shop.js'), Verify = require('./verify.js'), SrvGame = require('./game.js');
 const Acc = require('./accounts')(DATA), BOT_TOKEN = process.env.BOT_TOKEN || '';
 process.on('SIGTERM', () => { try { Acc.flush(); } catch (e) { } });
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
     });
   }
-  if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON() })); }
+  if (req.method === 'GET' && u.pathname === '/api/stars') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ on: STARS_ON(), link: process.env.BOT_LINK || null })); }
   // красивое приглашение (картинка + кнопка) для Telegram shareMessage; клиент при неудаче делает обычную ссылку
   if (req.method === 'POST' && u.pathname === '/api/share') {
     if (limited(ip, 'shr', 60, 3600e3)) { res.writeHead(429); return res.end('slow'); }
@@ -185,7 +185,23 @@ const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 
 // ---- ставки в виртуальных монетах: монеты ведёт сервер ----
 const STAKES = [0, 50, 100, 500, 1000];
-function refund(r) { if (r.pot > 0 && !r.settled) { for (const m of r.stakers) { const c = Acc.addCoins(m.uid, r.stake); notify(r, m, { t: 'bal', coins: c }); } } r.pot = 0; r.settled = true; }
+// ---- взносы за столом переживают перезапуск: пока банк не рассчитан, он записан на диск; после перезапуска всем возвращаем ставки ----
+const ESCF = path.join(DATA, 'escrow.json'); let ESC = {};
+try { ESC = JSON.parse(fs.readFileSync(ESCF, 'utf8')) || {}; } catch (e) { ESC = {}; }
+function escSave() { try { fs.writeFileSync(ESCF + '.tmp', JSON.stringify(ESC)); fs.renameSync(ESCF + '.tmp', ESCF); } catch (e) { console.log('escrow save:', e.message); } }
+function escSync(r) {
+  if (!r.eid) r.eid = rnd(5);
+  try { Acc.flush(); } catch (e) { } // монеты на диск раньше записи о банке: после сбоя ставка не пропадёт и не вернётся дважды
+  if (r.pot > 0 && !r.settled) ESC[r.eid] = { t: Date.now(), stake: r.stake, uids: r.stakers.map(m => m.uid) }; else if (ESC[r.eid]) delete ESC[r.eid]; else return;
+  escSave();
+}
+function escRecover() {
+  const ids = Object.keys(ESC); if (!ids.length) return;
+  let n = 0; for (const k of ids) { const e = ESC[k]; for (const uid of e.uids || []) { if (Acc.exists(uid)) { Acc.addCoins(uid, e.stake); n++; } } }
+  ESC = {}; escSave(); console.log('escrow: возвращено ставок после перезапуска:', n);
+  if (n) setTimeout(() => alertAdmin('esc', '↩️ После перезапуска возвращены ставки: ' + n), 4000).unref();
+}
+function refund(r) { if (r.pot > 0 && !r.settled) { for (const m of r.stakers) { const c = Acc.addCoins(m.uid, r.stake); notify(r, m, { t: 'bal', coins: c }); } } r.pot = 0; r.settled = true; escSync(r); }
 function notify(r, m, msg) { const ws = m.pid === 'h' ? r.host.ws : (r.guests.get(m.pid) || {}).ws; if (ws) send(ws, msg); }
 function escrow(r) {
   refund(r);
@@ -196,7 +212,7 @@ function escrow(r) {
   const poor = mem.filter(m => Acc.coins(m.uid) < stake);
   if (poor.length) return { ok: false, why: 'coins', who: poor.map(m => m.pid) };
   for (const m of mem) { const c = Acc.addCoins(m.uid, -stake); notify(r, m, { t: 'bal', coins: c }); }
-  r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; return { ok: true, pot: r.pot };
+  r.stakers = mem.map(m => ({ ...m, gone: false })); r.pot = stake * mem.length; r.settled = false; escSync(r); return { ok: true, pot: r.pot };
 }
 // ---- короны: только в играх, где за столом не меньше двух живых игроков ----
 const MIN_RATED_MS = process.env.RATED_MIN_MS !== undefined ? +process.env.RATED_MIN_MS : 45e3, MAX_RATED_PER_H = 12;
@@ -244,14 +260,45 @@ function settle(r, winners) {
   const share = pay.length ? Math.floor(r.pot / pay.length) : 0, rest = pay.length ? r.pot - share * pay.length : 0;
   pay.forEach((m, i) => { m.won = share + (i === 0 ? rest : 0); });
   for (const m of r.stakers) { const won = m.won || 0; const c = won ? Acc.addCoins(m.uid, won) : Acc.coins(m.uid); notify(r, m, { t: 'settled', net: won - r.stake, coins: c, stake: r.stake }); }
-  r.pot = 0;
+  r.pot = 0; escSync(r);
+}
+// ---- партия на сервере: сервер ведёт игру, хозяин только собирает стол ----
+const cleanTxt = (t, n) => String(t == null ? '' : t).replace(/[<>&"]/g, '').trim().slice(0, n);
+const cleanAva = a => typeof a === 'string' && (/^g:\d{1,2}$/.test(a) || (a.length < 300 && /^https:\/\//.test(a))) ? a : 'g:0';
+function startSrvGame(r, j) {
+  const bad = () => send(r.host.ws, { t: 'err', e: 'start' });
+  if (r.sg && !r.sg.done) return;
+  const N = { duel: 2, ffa: 3, teams: 4 }[j.mode]; if (!N || !Array.isArray(j.seats) || j.seats.length !== N) return bad();
+  if (r.stake && !(r.pot > 0 && !r.settled)) return bad(); // ставка без взноса: стартовать нельзя
+  const seats = [], used = new Set();
+  for (const x of j.seats) {
+    if (x && x.kind === 'bot') { seats.push({ kind: 'bot', name: cleanTxt(x.name, 24) || 'Бот', ava: cleanAva(x.ava) }); continue; }
+    const pid = x && x.id; if (!(pid === 'h' || r.guests.has(pid)) || used.has(pid)) return bad();
+    used.add(pid); seats.push({ kind: 'human', pid, name: cleanTxt(x.name, 24) || 'Игрок', ava: cleanAva(x.ava) });
+  }
+  if (!used.has('h') || [...r.guests.keys()].some(id => !used.has(id))) return bad(); // за столом должны сидеть все, кто в комнате
+  const gidS = String(j.gid || Date.now()).slice(0, 20), cf = j.cfg || {};
+  const hum = seats.filter(x => x.kind === 'human').map(x => ({ pid: x.pid, uid: x.pid === 'h' ? r.huid : (r.guests.get(x.pid) || {}).uid })).filter(m => m.uid && Acc.exists(m.uid));
+  r.locked = true; r.gt0 = Date.now();
+  r.game = CR_WIN[j.mode] && hum.length >= 2 ? { gid: gidS, mode: j.mode, pl: hum, done: false, penal: new Set(), gm: [], off: new Set(), raw: new Set(), seed: null } : null;
+  const sendTo = (pid, m) => { if (pid === 'h') send(r.host.ws, { t: 'gm', m }); else { const g = r.guests.get(pid); if (g) send(g.ws, { t: 'm', m }); } };
+  if (r.sg) r.sg.destroy();
+  try {
+    r.sg = new SrvGame({ mode: j.mode, cfg: { thr: cf.thr, redeal: cf.redeal, clock: cf.clock, lv: cf.lv, stake: r.stake || 0 }, seats, gid: gidS, send: sendTo, speed: +process.env.GAME_SPEED || 1,
+      onEnd: res => { if (r.game) gameFin(r, { gid: gidS, winners: res.winners, quit: res.quit }); settle(r, res.winners); } });
+  } catch (e) { return bad(); }
+  r.sg.start();
 }
 function closeRoom(c, why) {
   const r = rooms.get(c); if (!r) return;
   clearTimeout(r.ht);
+  if (r.sg && !r.sg.done && (why === 'host' || why === 'host-left')) r.sg.leave('h', 'left'); // хозяин ушёл посреди партии: поражение, остальные получают итог
+  if (r.sg && r.sg.done && (why === 'host' || why === 'host-left') && r.guests.size) { // партия закончилась: оставшиеся игроки досматривают итог, комната закроется, когда выйдет последний
+    r.hostGone = true; r.host.ws = null; r.token = null; return;
+  }
   if (r.game && !r.game.done && (why === 'host' || why === 'host-left')) { r.game.done = true; const hm = r.game.pl.find(m => m.pid === 'h'); if (hm) crownNotify(r, hm, -CR_LOSE[r.game.mode]); } // хозяин ушёл посреди игры: проигрыш
   if (r.pot > 0 && !r.settled && (why === 'host' || why === 'host-left')) settle(r, r.stakers.filter(m => m.pid !== 'h' && !m.gone).map(m => m.pid)); // хозяин ушёл: он проигрывает
-  refund(r);
+  refund(r); if (r.sg) r.sg.destroy();
   for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
   rooms.delete(c);
 }
@@ -262,10 +309,11 @@ function penalize(r, pid) {
 }
 function dropGuest(r, id, gone, pen) {
   const g = r.guests.get(id); if (!g) return;
-  if (pen) penalize(r, id);
+  if (r.sg && !r.sg.done) r.sg.leave(id, 'left'); else if (pen) penalize(r, id);
   clearTimeout(g.t); r.guests.delete(id); if (r.game && !r.game.done) r.game.off.add(id);
   const sm = r.stakers && r.stakers.find(m => m.pid === id); if (sm && !r.settled) sm.gone = true;
   send(r.host.ws, { t: 'peer', id, on: false, gone: true });
+  if (r.hostGone && !r.guests.size) { if (r.sg) r.sg.destroy(); for (const [c, x] of rooms) if (x === r) rooms.delete(c); }
 }
 
 function meetAll(r) {
@@ -288,14 +336,15 @@ wss.on('connection', (ws, req) => {
       if (old && j.token && old.token === j.token) {
         clearTimeout(old.ht); if (old.host.ws && old.host.ws !== ws) try { old.host.ws.close(); } catch (e) {}
         old.host.ws = ws; role = 'h'; rc = j.code; if (uid) old.huid = uid;
-        send(ws, { t: 'created', code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
+        if (old.sg) setTimeout(() => { if (old.sg.done) old.sg.resync('h'); else old.sg.setOff('h', false); }, 50);
+        send(ws, { t: 'created', sg: 1, code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
         for (const g of old.guests.values()) send(g.ws, { t: 'host', on: true });
         return;
       }
       if (rooms.size > 500) return send(ws, { t: 'err', e: 'busy' });
       const c = code(), token = rnd(12);
       rooms.set(c, { token, host: { ws }, guests: new Map(), locked: false, born: now, ht: null, stake: STAKES.includes(j.stake) ? j.stake : 0, pot: 0, settled: true, stakers: [] });
-      rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', code: c, token, peers: [] });
+      rooms.get(c).huid = uid; role = 'h'; rc = c; return send(ws, { t: 'created', sg: 1, code: c, token, peers: [] });
     }
     if (j.t === 'join' && !role) {
       const r = typeof j.code === 'string' && rooms.get(j.code.toUpperCase());
@@ -311,6 +360,7 @@ wss.on('connection', (ws, req) => {
         r.guests.set(id, { ws, token: rnd(12), t: null });
       }
       if (uid) { r.guests.get(id).uid = uid; meetAll(r); }
+      if (r.sg) setTimeout(() => { if (r.sg.done) r.sg.resync(id); else r.sg.setOff(id, false); }, 50);
       role = 'g'; rc = j.code.toUpperCase(); gid = id;
       send(ws, { t: 'joined', id, look: r.look || null, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
       return send(r.host.ws, { t: 'peer', id, on: true });
@@ -318,6 +368,8 @@ wss.on('connection', (ws, req) => {
     const r = rooms.get(rc); if (!r || !role) return;
     if (role === 'g') {
       if (j.t === 'm') {
+        if (r.sg && j.m && typeof j.m === 'object' && ['play', 'surrender', 'ready', 'rx'].includes(j.m.t)) { if (!r.sg.done) r.sg.handle(gid, j.m); return; } // партия на сервере
+        if (r.hostGone) return;
         const g = r.game, m = j.m; // ходы гостей запоминаем: итог проверяется по ним
         if (g && !g.done && m && typeof m === 'object' && (m.t === 'play' || m.t === 'surrender') && g.gm.length < 3000) g.gm.push({ pid: gid, t: m.t, c: m.t === 'play' && Array.isArray(m.cards) ? JSON.stringify(m.cards.slice(0, 4)) : '' });
         return send(r.host.ws, { t: 'm', from: gid, m });
@@ -337,6 +389,8 @@ wss.on('connection', (ws, req) => {
     if (j.t === 'lock') { r.locked = !!j.v; return; }
     if (j.t === 'cfg') { if (!r.locked && STAKES.includes(j.stake)) r.stake = j.stake; return; }
     if (j.t === 'escrow') { const e = escrow(r); return send(ws, { t: 'escrow', ...e, who: e.who }); }
+    if (j.t === 'start') return startSrvGame(r, j);
+    if (j.t === 'act') { if (r.sg && !r.sg.done) r.sg.handle('h', j.m); return; }
     if (j.t === 'gs') return gameStart(r, j);
     if (j.t === 'fin') return finish(r, j);
     if (j.t === 'kick') { const g = r.guests.get(j.id); if (g) { send(g.ws, { t: 'closed', why: 'kick' }); dropGuest(r, j.id); } return; }
@@ -346,10 +400,11 @@ wss.on('connection', (ws, req) => {
     const r = rooms.get(rc); if (!r) return;
     if (role === 'h' && r.host.ws === ws) {
       for (const g of r.guests.values()) send(g.ws, { t: 'host', on: false });
+      if (r.sg && !r.sg.done) r.sg.setOff('h', true);
       r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 300e3);
     } else if (role === 'g') {
       const g = r.guests.get(gid);
-      if (g && g.ws === ws) { if (r.game && !r.game.done) r.game.off.add(gid); send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid, false, true), 120e3); }
+      if (g && g.ws === ws) { if (r.sg && !r.sg.done) r.sg.setOff(gid, true); if (r.game && !r.game.done) r.game.off.add(gid); send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid, false, true), 120e3); }
     }
   });
   ws.on('error', () => {});
@@ -359,6 +414,7 @@ setInterval(() => {
   const now = Date.now(); for (const [c, r] of rooms) if (now - r.born > 12 * 3600e3) closeRoom(c, 'old');
 }, 25e3).unref();
 
+escRecover();
 server.listen(PORT, '0.0.0.0', () => console.log('burkozel on', PORT));
 let stopBot = null;
 // уведомления владельцу в Telegram: не чаще одного раза в 10 минут на одинаковый текст
