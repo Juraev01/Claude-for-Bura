@@ -320,7 +320,7 @@ wss.on('connection', (ws, req) => {
       if (old && j.token && old.token === j.token) {
         clearTimeout(old.ht); if (old.host.ws && old.host.ws !== ws) try { old.host.ws.close(); } catch (e) {}
         old.host.ws = ws; role = 'h'; rc = j.code; if (uid) old.huid = uid;
-        if (old.sg && !old.sg.done) setTimeout(() => old.sg.setOff('h', false), 50);
+        if (old.sg) setTimeout(() => { if (old.sg.done) old.sg.resync('h'); else old.sg.setOff('h', false); }, 50);
         send(ws, { t: 'created', sg: 1, code: rc, token: old.token, resumed: true, peers: [...old.guests].map(([id, g]) => ({ id, on: !!(g.ws && g.ws.readyState === 1) })) });
         for (const g of old.guests.values()) send(g.ws, { t: 'host', on: true });
         return;
@@ -344,7 +344,7 @@ wss.on('connection', (ws, req) => {
         r.guests.set(id, { ws, token: rnd(12), t: null });
       }
       if (uid) { r.guests.get(id).uid = uid; meetAll(r); }
-      if (r.sg && !r.sg.done) setTimeout(() => r.sg.setOff(id, false), 50);
+      if (r.sg) setTimeout(() => { if (r.sg.done) r.sg.resync(id); else r.sg.setOff(id, false); }, 50);
       role = 'g'; rc = j.code.toUpperCase(); gid = id;
       send(ws, { t: 'joined', id, look: r.look || null, token: r.guests.get(id).token, hostOn: !!(r.host.ws && r.host.ws.readyState === 1) });
       return send(r.host.ws, { t: 'peer', id, on: true });

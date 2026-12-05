@@ -96,6 +96,8 @@ class SrvGame {
     if (e !== 'up' && e !== 'down') return; const now = Date.now(); if (now - (this.rxLast[seat] || 0) < 4500) return; this.rxLast[seat] = now;
     this.seats.forEach((s, i) => { if (s.kind === 'human' && !s.off && i !== seat) this.send(s.pid, { t: 'rx', s: seat, e }); });
   }
+  // игрок вернулся после конца партии (или во время): присылаем ему актуальный вид, чтобы он увидел итог
+  resync(pid) { const seat = this.seatOf(pid); if (seat < 0) return; this.seats[seat].off = false; this.sendGo(pid); this.pushTo(pid); }
   // игрок отключился/вернулся: пока его нет, за него ходит автомат
   setOff(pid, off) {
     const seat = this.seatOf(pid); if (seat < 0 || this.done) return; const s = this.seats[seat];

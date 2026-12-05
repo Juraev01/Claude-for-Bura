@@ -25,5 +25,13 @@ const has = (w, f) => w.msgs.some(f);
   g.send(JSON.stringify({ t: 'leave' })); await sleep(600);
   const last = h.msgs.filter(m => m.t === 'gm' && m.m.t === 'v').pop().m;
   ok(JSON.stringify(last).includes('over'), 'host sees game over after guest leaves');
+  // хозяин пропал во время партии, партия закончилась по времени, хозяин вернулся: должен получить итог
+  const h3 = await open(); h3.send(JSON.stringify({ t: 'create' })); await sleep(150); const c3 = h3.msgs.find(m => m.t === 'created');
+  const g3 = await open(); g3.send(JSON.stringify({ t: 'join', code: c3.code })); await sleep(150);
+  h3.send(JSON.stringify({ t: 'start', mode: 'duel', gid: 'x3', cfg: { thr: 11 }, seats: [{ id: 'h', name: 'A' }, { id: 'g1', name: 'B' }] })); await sleep(200);
+  h3.terminate(); await sleep(2500); // время на ход (30 с * 0.02 скорость) истекает
+  const h4 = await open(); h4.send(JSON.stringify({ t: 'create', code: c3.code, token: c3.token })); await sleep(500);
+  const lv = h4.msgs.filter(m => m.t === 'gm' && m.m.t === 'v').pop();
+  ok(lv && JSON.stringify(lv.m.v).includes('"phase":"over"'), 'вернувшийся хозяин получил итог партии ' + (lv ? lv.m.v.phase : 'нет вида'));
   console.log('PROBLEMS', bad); srv.kill(); process.exit(bad.length ? 1 : 0);
 })();
