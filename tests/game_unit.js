@@ -42,6 +42,9 @@ function run(opts) {
   // 4. выход со стола
   r = await run({ mode: 'ffa', seats: [{ kind: 'human', pid: 'a', name: 'A', ava: '' }, { kind: 'human', pid: 'b', name: 'B', ava: '' }, { kind: 'bot', name: 'Бот', ava: '' }], play: false, setup: g => setTimeout(() => g.leave('a'), 50) });
   ok(r.res && r.res.losers[0] === 'a' && r.res.quit.includes('a') && r.res.winners.includes('b'), 'leave ' + JSON.stringify(r.res));
+  // 4b. время на ход (без часов): игрок отключился и не ходит, по истечении времени проигрывает, победа второму
+  r = await run({ mode: 'duel', speed: 0.01, seats: [{ kind: 'human', pid: 'a', name: 'A', ava: '' }, { kind: 'human', pid: 'b', name: 'B', ava: '' }], play: false, setup: g => setTimeout(() => g.setOff(g.G.turn === 0 ? 'a' : 'b', true), 20) });
+  ok(r.res && r.res.why === 'time' && r.res.winners.length === 1 && r.res.losers.length === 1 && !r.res.quit.length, 'move timeout ' + JSON.stringify(r.res));
   // 5. часы: игрок не ходит, время кончается
   r = await run({ mode: 'duel', cfg: { thr: 6, clock: 1 }, speed: 1, timeout: 8000, seats: [{ kind: 'human', pid: 'a', name: 'A', ava: '' }, { kind: 'human', pid: 'b', name: 'B', ava: '' }], play: false });
   ok(r.res && r.res.why === 'time' && r.res.losers.length === 1 && !r.res.quit.length, 'clock timeout ' + JSON.stringify(r.res));
