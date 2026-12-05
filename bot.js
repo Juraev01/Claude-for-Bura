@@ -1,5 +1,28 @@
 'use strict';
 // Telegram-бот: отвечает на /start и открывает игру. Работает только если задан BOT_TOKEN.
+// Ссылки в рассылке превращаются в кнопки: адреса вырезаются из текста, под постом появляются кнопки.
+const LINKS = [[/t\.me\/KozelBuraBot/i, '🎮 Играть'], [/t\.me\/burkozel_chat/i, '💬 Чат игроков'], [/t\.me\/burkozel_news/i, '📣 Новости']];
+function buttonize(text, entities) {
+  text = String(text || ''); entities = entities || [];
+  const cuts = [], btns = [], seen = new Set();
+  const add = (url, label) => { if (seen.has(url)) return; seen.add(url); const k = LINKS.find(l => l[0].test(url)); btns.push({ text: k ? k[1] : (label ? '🔗 ' + label : '🔗 Открыть').slice(0, 40), url }); };
+  for (const e of entities) {
+    if (e.type === 'url') { const u = text.substr(e.offset, e.length); add(/^https?:\/\//i.test(u) ? u : 'https://' + u, ''); let a0 = e.offset; while (a0 > 0 && /[ \t]/.test(text[a0 - 1])) a0--; cuts.push([a0, e.offset + e.length]); }
+    else if (e.type === 'text_link' && e.url) add(e.url, text.substr(e.offset, e.length).trim());
+  }
+  cuts.sort((a, b) => a[0] - b[0]);
+  const map = i => { let d = 0; for (const [a, b] of cuts) { if (i >= b) d += b - a; else if (i > a) d += i - a; } return i - d; };
+  let out = '', pos = 0; for (const [a, b] of cuts) { out += text.slice(pos, a); pos = b; } out += text.slice(pos);
+  const ents = []; for (const e of entities) {
+    if (e.type === 'url') continue;
+    const a = map(e.offset), b = map(e.offset + e.length); if (b > a) { const n = Object.assign({}, e, { offset: a, length: b - a }); if (e.type === 'text_link') { delete n.url; n.type = 'underline'; } ents.push(n); }
+  }
+  // убираем пустые строки и разделители, оставшиеся от вырезанных адресов
+  const trimmed = out.replace(/\s+$/, '');
+  const rows = [], play = btns.filter(b => /t\.me\/KozelBuraBot/i.test(b.url)), rest = btns.filter(b => !/t\.me\/KozelBuraBot/i.test(b.url));
+  for (const b of play) rows.push([b]); for (let i = 0; i < rest.length; i += 2) rows.push(rest.slice(i, i + 2));
+  return { text: trimmed, entities: ents.filter(e => e.offset + e.length <= trimmed.length), reply_markup: rows.length ? { inline_keyboard: rows } : undefined };
+}
 module.exports = function startBot(opts) {
   const token = opts.token, app = opts.appUrl, base = opts.api || 'https://api.telegram.org';
   let off = 0, stopped = false, ctl = null;
@@ -30,8 +53,35 @@ module.exports = function startBot(opts) {
     } catch (e) { console.log('bot photo:', clean(e.message)); bannerId = null; return call('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup }); }
   }
   const HELLO = '🎴 <b>Бур-козёл</b>\n\nКарточная игра для компании: дуэль, трое на трое и команды 2×2. Играйте с друзьями или с ботами.\n\nИгра для развлечения: монеты виртуальные и не имеют денежной стоимости.';
+  // /post: админ присылает текст (или фото с подписью) со ссылками, бот показывает превью с кнопками и по подтверждению публикует в канал
+  const pending = new Map();
+  async function onPost(m) {
+    const raw = m.text != null ? m.text : (m.caption || ''), ents0 = (m.text != null ? m.entities : m.caption_entities) || [];
+    const cut = raw.search(/\s|$/), pre = raw.slice(0, cut), body = raw.slice(cut).replace(/^[ \t]*\n?/, '').replace(/^\s+/, '');
+    const shift = raw.length - body.length;
+    const b = buttonize(body, ents0.map(e => Object.assign({}, e, { offset: e.offset - shift })).filter(e => e.offset >= 0));
+    const photo = m.photo && m.photo.length ? m.photo[m.photo.length - 1].file_id : null;
+    if (!b.text && !photo) return call('sendMessage', { chat_id: m.chat.id, text: 'Напишите текст после команды: /post Текст со ссылками. Или пришлите фото с подписью, которая начинается с /post. Адреса превратятся в кнопки.' });
+    const args = photo ? { photo, caption: b.text.slice(0, 1024), caption_entities: b.entities } : { text: b.text.slice(0, 4096), entities: b.entities, link_preview_options: { is_disabled: true } };
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    pending.set(id, { method: photo ? 'sendPhoto' : 'sendMessage', args, markup: b.reply_markup }); if (pending.size > 20) pending.delete(pending.keys().next().value);
+    const ctl2 = { inline_keyboard: [...(b.reply_markup ? b.reply_markup.inline_keyboard : []), [{ text: '✅ Опубликовать в канале', callback_data: 'pub:' + id }, { text: '✖️ Отмена', callback_data: 'no:' + id }]] };
+    await call('sendMessage', { chat_id: m.chat.id, text: 'Так пост будет выглядеть в канале:' });
+    return call(photo ? 'sendPhoto' : 'sendMessage', Object.assign({ chat_id: m.chat.id, reply_markup: ctl2 }, args));
+  }
+  async function onCb(q) {
+    const chat = q.message && q.message.chat && q.message.chat.id; if (!chat || !admins.includes(String(chat))) return call('answerCallbackQuery', { callback_query_id: q.id });
+    const [act, id] = String(q.data || '').split(':'), p = pending.get(id);
+    if (!p) return call('answerCallbackQuery', { callback_query_id: q.id, text: 'Черновик устарел: отправьте /post заново.', show_alert: true });
+    pending.delete(id);
+    if (act !== 'pub') { await call('answerCallbackQuery', { callback_query_id: q.id, text: 'Отменено' }); return call('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {}); }
+    try { await call(p.method, Object.assign({ chat_id: opts.channel || '@burkozel_news', reply_markup: p.markup }, p.args)); } catch (e) { return call('answerCallbackQuery', { callback_query_id: q.id, text: 'Не вышло: ' + clean(e.message).slice(0, 150), show_alert: true }); }
+    await call('answerCallbackQuery', { callback_query_id: q.id, text: 'Опубликовано ✅' });
+    return call('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  }
   async function onMsg(m) {
     if (!m || !m.chat || m.chat.type !== 'private') return;
+    if (admins.includes(String(m.chat.id)) && /^\/post(@\w+)?(\s|$)/i.test(m.text != null ? m.text : (m.caption || ''))) return onPost(m);
     const t = (m.text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
     if (t === '/admin') {
       const k = (m.text || '').trim().split(/\s+/)[1] || '';
@@ -67,9 +117,9 @@ module.exports = function startBot(opts) {
     while (!stopped) {
       try {
         ctl = new AbortController();
-        const ups = await call('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message', 'pre_checkout_query'] }, ctl.signal);
+        const ups = await call('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message', 'pre_checkout_query', 'callback_query'] }, ctl.signal);
         wait = 1000;
-        for (const u of ups) { off = u.update_id + 1; try { if (u.pre_checkout_query) await onPre(u.pre_checkout_query); else if (u.message && u.message.successful_payment) await onPaid(u.message); else await onMsg(u.message); } catch (e) { console.log('bot msg:', clean(e.message)); } }
+        for (const u of ups) { off = u.update_id + 1; try { if (u.callback_query) await onCb(u.callback_query); else if (u.pre_checkout_query) await onPre(u.pre_checkout_query); else if (u.message && u.message.successful_payment) await onPaid(u.message); else await onMsg(u.message); } catch (e) { console.log('bot msg:', clean(e.message)); } }
       } catch (e) {
         if (stopped) break;
         console.log('bot poll:', clean(e.message));
@@ -104,3 +154,4 @@ module.exports = function startBot(opts) {
   };
   return stop;
 };
+module.exports.buttonize = buttonize;

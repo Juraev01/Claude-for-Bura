@@ -380,7 +380,7 @@ function scheduleBackup() {
   let ms = every; if (!ms) { const n = new Date(), t = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), H, 0, 0)); if (t <= n) t.setUTCDate(t.getUTCDate() + 1); ms = t - n; }
   setTimeout(() => { backupNow('по расписанию'); scheduleBackup(); }, ms).unref();
 }
-if (process.env.BOT_TOKEN) stopBot = require('./bot')({ backup: backupNow, onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
+if (process.env.BOT_TOKEN) stopBot = require('./bot')({ backup: backupNow, onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, channel: process.env.CHANNEL, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
 if (process.env.BOT_TOKEN) scheduleBackup();
 if (stopBot && process.env.RENDER) setTimeout(() => alertAdmin('start', '🟢 Сервер запущен' + (VER ? ' · версия ' + VER : '')), 3000).unref();
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
