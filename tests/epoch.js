@@ -6,6 +6,7 @@ const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Mat
 const bad = [], ok = (c, m) => { if (!c) bad.push(m); }, wait = ms => new Promise(r => setTimeout(r, ms));
 // прошлый сезон: аккаунт с прогрессом и эпохой 1
 fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: { profile: { name: 'Старый', ava: 'g:0', coins: 99999, xp: 5000, st: {}, v: 2, cr: 40, own: ['t_jade'] }, rev: 3, friends: [], recent: [], seen: 1 } })); fs.writeFileSync(DIR + '/epoch', '1');
+fs.writeFileSync(DIR + '/payments.jsonl', JSON.stringify({ charge: 'c1', uid: '1', item: 'b_c6', stars: 100, cur: 'XTR', status: 'ok' }) + '\n' + JSON.stringify({ charge: 'c2', uid: '1', item: 't_jade', stars: 0, cur: 'manual', status: 'manual' }) + '\n');
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3171', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const post = async (b) => { const r = await fetch('http://localhost:3171/api/profile', { method: 'POST', body: JSON.stringify(b) }); return r.ok ? r.json() : null; };
 (async () => {
@@ -15,7 +16,7 @@ const post = async (b) => { const r = await fetch('http://localhost:3171/api/pro
   const U = mk(1, 'Старый');
   // старый клиент (локально 5000 опыта и 99999 монет, эпохи нет): начинает с нуля
   let r = await post({ initData: U, profile: { name: 'Старый', ava: 'g:0', coins: 99999, xp: 5000, st: { duel: { g: 50, w: 30 } }, v: 2 }, rev: 0 });
-  ok(r.epoch === 2, 'epoch в ответе'); ok(r.profile.xp === 0 && r.profile.coins === 1000 && !(r.profile.cr) && !(r.profile.own || []).length && !Object.keys(r.profile.st).length, 'чистый лист: ' + JSON.stringify(r.profile));
+  ok(r.epoch === 2, 'epoch в ответе'); ok(r.profile.xp === 0 && r.profile.coins === 1000 && !(r.profile.cr) && JSON.stringify(r.profile.own) === '["b_c6"]' && !Object.keys(r.profile.st).length, 'чистый лист: ' + JSON.stringify(r.profile));
   // обновлённый клиент: эпоха совпадает, обычная работа (прогресс сохраняется)
   const U2 = mk(2, 'Новый');
   r = await post({ initData: U2, profile: { name: 'Новый', ava: 'g:0', coins: 1000, xp: 0, st: {}, v: 2 }, rev: 0, ep: 2 }); ok(r.profile.coins === 1000, 'новый игрок 1000');
