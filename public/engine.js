@@ -77,8 +77,18 @@
       this.phase = 'combo';
       return true;
     }
+    // Москва: три туза (с козырным) автоматически выкладываются на стол как заход, соперник отдаёт любые три карты, четвёртая карта остаётся в руке
+    moscow(w) {
+      const h = this.hands[w], aces = h.filter(c => c.r === 8), tz = aces.find(c => c.s === this.trump);
+      const lead = [tz, ...aces.filter(c => c !== tz)].slice(0, 3), ord = this.order(w);
+      this.hands[w] = h.filter(c => !lead.includes(c));
+      this.trick = { leader: w, need: 3, order: ord, plays: [{ seat: w, cards: lead, beat: true }], top: 0, special: false };
+      (this.seen || (this.seen = [])).push(...lead);
+      this.cb = null; this.turn = ord[1]; this.phase = 'play'; return true;
+    }
     reveal() {
       if (this.phase !== 'combo') return false;
+      if (this.cb.kind === 0) return this.moscow(this.cb.winner);
       const { winner, kind } = this.cb, ord = this.order(this.turn);
       const plays = ord.map(s => ({ seat: s, cards: this.hands[s].slice(), beat: s === winner }));
       ord.forEach(s => { this.hands[s] = []; });
