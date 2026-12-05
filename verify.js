@@ -17,7 +17,7 @@ function verify(g, j) {
   const G = new Engine.Game({ mode: g.mode, thr: g.thr, redeal: g.redeal, rng: Engine.prng(g.seed), brng: Math.random });
   G.startRound();
   const adv = () => { for (let i = 0; i < 600; i++) { const ph = G.phase; if (ph === 'combo') G.reveal(); else if (ph === 'resolve') G.collect(); else if (ph === 'scored') G.nextRound(); else break; } };
-  const rel = new Map(); for (const m of g.gm) { if (!rel.has(m.pid)) rel.set(m.pid, []); rel.get(m.pid).push(m); }
+  const quit = [], rel = new Map(); for (const m of g.gm) { if (!rel.has(m.pid)) rel.set(m.pid, []); rel.get(m.pid).push(m); }
   for (const e of j.log) {
     if (!Array.isArray(e)) return bad('entry');
     const seat = e[1]; if (!int(seat, 0, n - 1)) return bad('seat');
@@ -41,12 +41,13 @@ function verify(g, j) {
         else if (why === 'time') { if (!(g.clock > 0)) return bad('time'); }
         else return bad('why');
       } else if (!['surrender', 'left', 'time'].includes(why)) return bad('why');
+      if (pid !== 'b' && (why === 'surrender' || why === 'left')) quit.push(pid);
       G.forfeit(seat, why);
     } else return bad('op');
   }
   adv();
   if (G.phase !== 'over' || !G.over) return bad('unfinished');
   const winners = G.over.winners.map(s => seats[s]).filter(p => p !== 'b');
-  return { ok: true, winners };
+  return { ok: true, winners, quit };
 }
 module.exports = verify;

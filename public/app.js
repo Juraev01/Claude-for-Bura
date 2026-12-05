@@ -64,8 +64,10 @@ const Acct = {
     if (!this.on() || this.busy) { if (this.busy) this.later(); return; }
     this.busy = true; const sent = JSON.stringify(this.body()), sentKey = this.key(this.body());
     try {
-      const earn = P.pend || 0, r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0), earn }) });
+      const earn = P.pend || 0, r = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keep, body: JSON.stringify({ initData: TG.initData, profile: JSON.parse(sent), rev: ls.get('bk_rev', 0), earn, ep: ls.get('bk_ep', 0) }) });
       if (!r.ok) return; const j = await r.json(); ls.set('bk_rev', j.rev);
+      // «чистый лист»: сервер начал новый сезон, локальный прогресс прошлого сезона сбрасывается (имя, аватар и настройки остаются)
+      if (j.epoch && j.epoch !== ls.get('bk_ep', 0)) { ls.set('bk_ep', j.epoch); P.pend = 0; P.cr = 0; P.own = []; delete ST.bk; ST.th = 'emerald'; ls.set('bk_st', ST); }
       P.pend = Math.max(0, (P.pend || 0) - earn); P.coins = j.profile.coins + P.pend; P.cr = j.profile.cr || 0; P.own = j.profile.own || []; ls.set('bk_pf', P); const ce = document.querySelector('#coinN'); if (ce) ce.textContent = P.coins.toLocaleString('ru-RU');
       if (this.key(this.body()) !== sentKey) { this.later(); return; }
       const q = j.profile; if (!q || this.key(q) === sentKey) return;

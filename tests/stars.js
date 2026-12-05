@@ -4,7 +4,7 @@ const TOKEN = '123:STARTOKEN', DIR = '/tmp/stars_data'; fs.rmSync(DIR, { recursi
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
 const acc = n => ({ profile: { name: n, ava: 'g:1', coins: 1000, xp: 0, st: {}, tg: 1, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] });
-fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: acc('Аня'), 2: acc('Боря'), 3: acc('Вера') }));
+fs.writeFileSync(DIR + '/epoch', '2'); fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: acc('Аня'), 2: acc('Боря'), 3: acc('Вера') }));
 // поддельный Telegram
 const q = [], sent = [], calls = []; let waiters = [];
 const fake = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => {

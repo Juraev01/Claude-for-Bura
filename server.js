@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
     return body(req, res, j => {
       const user = require('./accounts').verifyInitData(j.initData, BOT_TOKEN);
       if (!user) { res.writeHead(401); return res.end('auth'); }
-      const r = Acc.sync(user, j.profile, j.rev, j.earn);
+      const r = Acc.sync(user, j.profile, j.rev, j.earn, j.ep);
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r));
     }, 30000);
   }
@@ -209,7 +209,7 @@ function gameStart(r, j) {
   if (pl.length >= 2 && typeof j.gid === 'string') {
     // seed раздач выдаёт сервер: хозяин не может подобрать выгодную раздачу, а сервер потом повторит партию и проверит итог
     const seed = crypto.randomInt(2 ** 32), raw = new Set(j.players.filter(x => typeof x === 'string').slice(0, 4));
-    r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false, seed, thr: Number.isInteger(j.thr) && j.thr >= 1 && j.thr <= 99 ? j.thr : 12, redeal: !!j.redeal, clock: Math.max(0, Math.min(3600, +j.clock || 0)), raw, gm: [], off: new Set() };
+    r.game = { gid: j.gid.slice(0, 20), mode: j.mode, pl, done: false, seed, thr: Number.isInteger(j.thr) && j.thr >= 1 && j.thr <= 99 ? j.thr : 12, redeal: !!j.redeal, clock: Math.max(0, Math.min(3600, +j.clock || 0)), raw, gm: [], off: new Set(), penal: new Set() };
     return send(r.host.ws, { t: 'seed', gid: j.gid, seed });
   }
   noSeed();
@@ -219,7 +219,7 @@ function finish(r, j) {
   const g = r.game; if (!Array.isArray(j.winners)) return;
   if (!g || g.done || g.gid !== String(j.gid).slice(0, 20)) { if (r.pot > 0 && !r.settled) refund(r); return; }
   const v = Verify({ seed: g.seed, mode: g.mode, thr: g.thr, redeal: g.redeal, clock: g.clock, pl: g.raw, gm: g.gm, off: g.off }, j);
-  if (v.ok) { gameFin(r, { gid: j.gid, winners: v.winners }); return settle(r, v.winners); }
+  if (v.ok) { gameFin(r, { gid: j.gid, winners: v.winners, quit: v.quit }); return settle(r, v.winners); }
   g.done = true; console.log('verify failed:', v.why, 'room', [...rooms].find(([, x]) => x === r)?.[0]);
   alertAdmin('verify', '⚠️ Итог онлайн-партии не прошёл проверку (' + v.why + '). Ставка: ' + (r.stake || 0) + '.');
   // клиенты, открытые до обновления, журнал не присылают: два дня возвращаем ставки, потом это считается подделкой
@@ -230,10 +230,12 @@ function finish(r, j) {
 }
 function gameFin(r, j) {
   const g = r.game; if (!g || g.done || g.gid !== j.gid || !Array.isArray(j.winners)) return; g.done = true;
-  const W = new Set(j.winners.filter(x => typeof x === 'string'));
+  const W = new Set(j.winners.filter(x => typeof x === 'string')), Q = new Set(Array.isArray(j.quit) ? j.quit : []);
+  // сдавшиеся и ушедшие со стола теряют корону сразу, без ограничений по времени партии
+  for (const m of g.pl) if (Q.has(m.pid) && !g.penal.has(m.pid)) { g.penal.add(m.pid); crownNotify(r, m, -CR_LOSE[g.mode]); }
   // защита рейтинга: слишком быстрая партия и слишком частые рейтинговые партии короны не меняют
   if (Date.now() - (r.gt0 || 0) < MIN_RATED_MS) return;
-  for (const m of g.pl) { if (limited(m.uid, 'cg', MAX_RATED_PER_H, 3600e3)) continue; crownNotify(r, m, W.has(m.pid) ? CR_WIN[g.mode] : -CR_LOSE[g.mode]); }
+  for (const m of g.pl) { if (g.penal.has(m.pid)) continue; if (limited(m.uid, 'cg', MAX_RATED_PER_H, 3600e3)) continue; crownNotify(r, m, W.has(m.pid) ? CR_WIN[g.mode] : -CR_LOSE[g.mode]); }
 }
 function settle(r, winners) {
   if (!r.pot || r.settled) return; r.settled = true;
@@ -253,8 +255,14 @@ function closeRoom(c, why) {
   for (const g of r.guests.values()) { clearTimeout(g.t); send(g.ws, { t: 'closed', why }); }
   rooms.delete(c);
 }
-function dropGuest(r, id, gone) {
+// ушёл со стола посреди партии (вышел сам или пропал): корона списывается сразу
+function penalize(r, pid) {
+  const g = r.game; if (!g || g.done || g.penal.has(pid)) return;
+  const m = g.pl.find(x => x.pid === pid); if (!m) return; g.penal.add(pid); crownNotify(r, m, -CR_LOSE[g.mode]);
+}
+function dropGuest(r, id, gone, pen) {
   const g = r.guests.get(id); if (!g) return;
+  if (pen) penalize(r, id);
   clearTimeout(g.t); r.guests.delete(id); if (r.game && !r.game.done) r.game.off.add(id);
   const sm = r.stakers && r.stakers.find(m => m.pid === id); if (sm && !r.settled) sm.gone = true;
   send(r.host.ws, { t: 'peer', id, on: false, gone: true });
@@ -314,7 +322,7 @@ wss.on('connection', (ws, req) => {
         if (g && !g.done && m && typeof m === 'object' && (m.t === 'play' || m.t === 'surrender') && g.gm.length < 3000) g.gm.push({ pid: gid, t: m.t, c: m.t === 'play' && Array.isArray(m.cards) ? JSON.stringify(m.cards.slice(0, 4)) : '' });
         return send(r.host.ws, { t: 'm', from: gid, m });
       }
-      if (j.t === 'leave') { dropGuest(r, gid); role = null; try { ws.close(); } catch (e) {} }
+      if (j.t === 'leave') { dropGuest(r, gid, false, true); role = null; try { ws.close(); } catch (e) {} }
       return;
     }
     // хост
@@ -341,7 +349,7 @@ wss.on('connection', (ws, req) => {
       r.ht = setTimeout(() => closeRoom(rc, 'host-left'), 300e3);
     } else if (role === 'g') {
       const g = r.guests.get(gid);
-      if (g && g.ws === ws) { if (r.game && !r.game.done) r.game.off.add(gid); send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid), 120e3); }
+      if (g && g.ws === ws) { if (r.game && !r.game.done) r.game.off.add(gid); send(r.host.ws, { t: 'peer', id: gid, on: false }); g.t = setTimeout(() => dropGuest(r, gid, false, true), 120e3); }
     }
   });
   ws.on('error', () => {});
@@ -422,7 +430,7 @@ function scheduleBackup() {
   setTimeout(() => { backupNow('по расписанию'); scheduleBackup(); }, ms).unref();
 }
 if (process.env.BOT_TOKEN) stopBot = require('./bot')({ backup: backupNow, onPre: payOnPre, onPaid: payOnPaid, payAdmin, contact: CONTACT, token: process.env.BOT_TOKEN, adminKey: ADMIN_KEY, adminChat: process.env.ADMIN_CHAT, channel: process.env.CHANNEL, dataDir: DATA, appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://burkozel-sgio.onrender.com', api: process.env.TG_API });
-if (process.env.BOT_TOKEN) scheduleBackup();
+if (process.env.BOT_TOKEN) { scheduleBackup(); if (Acc.archive) setTimeout(() => { try { stopBot && stopBot.sendFile && stopBot.sendFile(Acc.archive, '📦 Профили игроков до «чистого листа» (на случай, если что-то понадобится вернуть)'); } catch (e) {} }, 8000); }
 if (stopBot && process.env.RENDER) setTimeout(() => alertAdmin('start', '🟢 Сервер запущен' + (VER ? ' · версия ' + VER : '')), 3000).unref();
 // мягкая остановка при обновлении: сообщаем клиентам, они переподключатся сами
 process.on('SIGTERM', () => {

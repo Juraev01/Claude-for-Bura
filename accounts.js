@@ -64,9 +64,20 @@ function clampCli(srv, cli, earn, bud) {
   return e;
 }
 
+const EPOCH = 2; // номер «чистого листа»: при увеличении все игроки начинают с нуля
 module.exports = function (dir) {
   const file = path.join(dir, 'accounts.json'); let db = {}, timer = null;
   try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { db = {}; }
+  // «чистый лист»: при смене EPOCH все профили начинаются заново. Старый файл не удаляется, а откладывается рядом (accounts.до_сброса_<EPOCH>.json)
+  let archive = null;
+  try {
+    const ef = path.join(dir, 'epoch'); let cur = 0; try { cur = +fs.readFileSync(ef, 'utf8') || 0; } catch (e) {}
+    if (cur !== EPOCH) {
+      if (Object.keys(db).length) { try { archive = path.join(dir, 'accounts.before_reset_' + EPOCH + '.json'); fs.writeFileSync(archive, JSON.stringify(db)); } catch (e) { console.log('epoch archive:', e.message); } }
+      db = {}; try { fs.writeFileSync(file, '{}'); } catch (e) {} fs.writeFileSync(ef, String(EPOCH));
+      console.log('accounts: reset to epoch', EPOCH);
+    }
+  } catch (e) { console.log('epoch:', e.message); }
   function flush() {
     timer = null; try { const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(db)); fs.renameSync(t, file); } catch (e) { }
   }
@@ -128,10 +139,11 @@ module.exports = function (dir) {
     // выдача оплаченного товара (Звёзды): без цены, повтор безопасен
     grant(uid, id) { const a = db[uid]; if (!a) return { ok: false, why: 'auth' }; const own = a.profile.own = a.profile.own || []; if (own.includes(id)) return { ok: false, why: 'owned', own }; own.push(id); flush(); return { ok: true, own }; },
     addCoins(id, d) { const a = db[id]; if (!a) return null; a.profile.coins = Math.max(0, Math.min(1e9, a.profile.coins + Math.floor(d))); save(); return a.profile.coins; },
-    sync(user, profile, rev, earn) {
+    epoch: EPOCH, archive,
+    sync(user, profile, rev, earn, ep) {
       const cli = cleanProfile(profile), now = Date.now();
       let a = db[user.id];
-      if (!a) { cli.coins = 1000; /* приветственный баланс: любой новый игрок стартует с 1000 монет */ cli.xp = Math.min(cli.xp, 1500); for (const m in cli.st) { cli.st[m].g = Math.min(cli.st[m].g, 300); cli.st[m].w = Math.min(cli.st[m].w, cli.st[m].g); } if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true }; }
+      if (!a) { if (ep !== EPOCH) { cli.xp = 0; cli.st = {}; } cli.coins = 1000; /* приветственный баланс: любой новый игрок стартует с 1000 монет */ cli.xp = Math.min(cli.xp, 1500); for (const m in cli.st) { cli.st[m].g = Math.min(cli.st[m].g, 300); cli.st[m].w = Math.min(cli.st[m].w, cli.st[m].g); } if (cli.v !== 2) cli.xp = 0; cli.v = 2; cli.cr = 0; cli.own = []; a = db[user.id] = { profile: cli, rev: 1, created: now, seen: now, pic: cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '' }; save(); return { profile: a.profile, rev: a.rev, created: true, epoch: EPOCH }; }
       if ((a.profile.v || 1) < 2) { a.profile.xp = 0; a.profile.cr = 0; a.profile.v = 2; } // рейтинг и уровни пересчитаны: старт с нуля
       if (cli.v !== 2) cli.xp = 0; const cr = a.profile.cr || 0, own = a.profile.own || [];
       a.seen = now; if (profile) a.pic = cli.tg !== 0 && PHOTO.test(user.photo || '') ? user.photo : '';
@@ -140,7 +152,7 @@ module.exports = function (dir) {
       const coins = Math.min(1e9, a.profile.coins + got);
       if (profile && Number(rev) === a.rev) { a.profile = { ...cli, coins, cr, own, v: 2 }; a.rev++; }
       else if (profile) { a.profile = { ...merge(a.profile, cli), coins, cr, own, v: 2 }; a.rev++; }
-      save(); return { profile: a.profile, rev: a.rev };
+      save(); return { profile: a.profile, rev: a.rev, epoch: EPOCH };
     }
   };
 };

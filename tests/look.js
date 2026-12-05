@@ -4,7 +4,7 @@ const TOKEN = '123:LKTOKEN', DIR = '/tmp/look_data'; fs.rmSync(DIR, { recursive:
 const mk = (id, name) => { const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: name }) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
 const acc = (n, own) => ({ profile: { name: n, ava: 'g:1', coins: 100, xp: 0, st: {}, tg: 1, v: 2, cr: 0, own }, rev: 1, created: 1, seen: 1, friends: [], recent: [] });
-fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: acc('Аня', ['b_c1']), 2: acc('Боря', []) }));
+fs.writeFileSync(DIR + '/epoch', '2'); fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 1: acc('Аня', ['b_c1']), 2: acc('Боря', []) }));
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3124', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const BASE = 'http://localhost:3124';
 const conn = () => new Promise(r => { const w = new WebSocket('ws://localhost:3124'); w.msgs = []; w.on('message', d => w.msgs.push(JSON.parse(d))); w.on('open', () => r(w)); });

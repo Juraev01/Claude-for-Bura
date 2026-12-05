@@ -4,7 +4,7 @@ const TOKEN = '123:AVATOKEN', DIR = '/tmp/tgava_data'; fs.rmSync(DIR, { recursiv
 const PIC = 'https://t.me/i/userpic/320/abcDEF123-xyz.jpg';
 const mk = (id, name, photo) => { const u = { id, first_name: name }; if (photo) u.photo_url = photo; const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify(u) });
   const d = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n'); p.set('hash', crypto.createHmac('sha256', crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest()).update(d).digest('hex')); return p.toString(); };
-{ fs.mkdirSync(DIR, { recursive: true }); const db = {}; for (const [id, n] of [[1, 'Аня'], [2, 'Боря'], [3, 'Вика'], [4, 'Гена']]) db[id] = { profile: { name: n, ava: 'g:' + id, coins: 1000, xp: 0, st: {}, tg: 1, v: 2, cr: 5 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] }; fs.writeFileSync(DIR + '/accounts.json', JSON.stringify(db)); }
+{ fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(DIR + '/epoch', '2'); const db = {}; for (const [id, n] of [[1, 'Аня'], [2, 'Боря'], [3, 'Вика'], [4, 'Гена']]) db[id] = { profile: { name: n, ava: 'g:' + id, coins: 1000, xp: 0, st: {}, tg: 1, v: 2, cr: 5 }, rev: 1, created: 1, seen: 1, friends: [], recent: [] }; fs.writeFileSync(DIR + '/accounts.json', JSON.stringify(db)); }
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3121', BOT_TOKEN: TOKEN, TG_API: 'http://127.0.0.1:1', DATA_DIR: DIR }, stdio: 'ignore' });
 const BASE = 'http://localhost:3121', J = (u, b) => fetch(BASE + u, { method: 'POST', body: JSON.stringify(b) }).then(r => r.ok ? r.json() : r.status);
 (async () => {

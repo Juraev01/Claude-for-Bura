@@ -1,7 +1,7 @@
 // Резервная копия: файлы аккаунтов и платежей приходят администратору в бота
 const { spawn } = require('child_process'), http = require('http'), fs = require('fs');
 const DIR = '/tmp/bk_test_data'; fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(DIR, { recursive: true });
-fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 5: { profile: { name: 'Z', coins: 1000, xp: 0, st: {}, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1 } }));
+fs.writeFileSync(DIR + '/epoch', '2'); fs.writeFileSync(DIR + '/accounts.json', JSON.stringify({ 5: { profile: { name: 'Z', coins: 1000, xp: 0, st: {}, v: 2, cr: 0 }, rev: 1, created: 1, seen: 1 } }));
 fs.writeFileSync(DIR + '/payments.jsonl', JSON.stringify({ charge: 'c1', uid: 5, item: 'b_p1', stars: 30 }) + '\n');
 const docs = [], texts = [], bad = [], ok = (c, m) => { if (!c) bad.push(m); };
 const tg = http.createServer((req, res) => { const ch = []; req.on('data', d => ch.push(d)); req.on('end', () => { const b = Buffer.concat(ch);
