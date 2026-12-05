@@ -5,6 +5,9 @@ const Engine = require('./public/engine.js');
 const MC_MS = +process.env.BOT_MC_MS || 80; // «мастер»-бот считает не дольше этого времени на ход: сервер ведёт много партий сразу
 if (Engine.MC) Engine.MC.ms = Math.min(Engine.MC.ms, MC_MS);
 
+let ACTIVE = 0; // число идущих партий: чем больше нагрузка, тем меньше времени «мастер»-бот тратит на ход
+const mcBudget = () => Math.max(6, Math.min(MC_MS, Math.floor(700 / Math.max(1, ACTIVE))));
+
 class SrvGame {
   // o: { mode, cfg: { thr, redeal, clock, lv }, seats: [{ kind: 'human'|'bot', pid, name, ava }], gid, send(pid, msg), onEnd(res), speed }
   constructor(o) {
@@ -18,6 +21,7 @@ class SrvGame {
     this.clk = this.seats.map(() => this.cfg.clock * 1000); this.clkRun = null;
     this.ready = new Set(); this.quit = new Set(); this.rxLast = {}; this.dt = null; this.ct = null; this.done = false; this.t0 = Date.now();
     if (this.seats.length !== this.G.n) throw new Error('seats');
+    ACTIVE++; this.counted = true;
   }
   seatOf(pid) { return this.seats.findIndex(s => s.kind === 'human' && s.pid === pid); }
   pids() { return this.seats.filter(s => s.kind === 'human').map(s => s.pid); }
@@ -60,7 +64,7 @@ class SrvGame {
     else if (ph === 'resolve') this.go(() => { G.collect(); this.pushAll(); this.drive(); }, G.trick && G.trick.special ? 2300 : 1350);
     else if (ph === 'play') {
       const seat = G.turn, o = this.seats[seat], auto = o.kind === 'bot' || o.off;
-      if (auto) this.go(() => { if (G.phase === 'play' && G.turn === seat) { G.play(seat, Engine.botMove(G, seat)); this.pushAll(); this.drive(); } }, o.kind === 'bot' ? 750 + Math.random() * 350 : 4000);
+      if (auto) this.go(() => { if (G.phase === 'play' && G.turn === seat) { G.play(seat, (Engine.MC && (Engine.MC.ms = mcBudget()), Engine.botMove(G, seat))); this.pushAll(); this.drive(); } }, o.kind === 'bot' ? 750 + Math.random() * 350 : 4000);
     } else if (ph === 'scored') { this.checkReady(); if (G.phase === 'scored') this.go(() => this.nextStep(), 30000); }
     else if (ph === 'over') this.finish();
   }
@@ -97,12 +101,13 @@ class SrvGame {
   }
   leave(pid, why) { const seat = this.seatOf(pid); if (seat >= 0) this.end(seat, why || 'left'); }
   finish() {
-    if (this.done) return; this.done = true; clearTimeout(this.dt); clearTimeout(this.ct);
+    if (this.done) return; this.done = true; this.release(); clearTimeout(this.dt); clearTimeout(this.ct);
     const G = this.G, over = G.over || { winners: [], losers: [] };
     const humans = s => s.map(i => this.seats[i]).filter(x => x && x.kind === 'human').map(x => x.pid);
     const res = { gid: this.gid, mode: this.mode, winners: humans(over.winners), losers: humans(over.losers), quit: [...this.quit], why: over.why || null, ms: Date.now() - this.t0, bots: this.seats.some(s => s.kind === 'bot') };
     try { this.onEnd && this.onEnd(res); } catch (e) { console.log('game end:', e && e.stack || e); }
   }
-  destroy() { this.done = true; clearTimeout(this.dt); clearTimeout(this.ct); }
+  release() { if (this.counted) { this.counted = false; ACTIVE--; } }
+  destroy() { this.release(); this.done = true; clearTimeout(this.dt); clearTimeout(this.ct); }
 }
 module.exports = SrvGame;
