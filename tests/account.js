@@ -17,14 +17,14 @@ const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '3112', 
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   // сервер без BOT_TOKEN отвергает всё; проверяем модуль напрямую + 401 по HTTP
-  const post = async (b) => { const r = await fetch('http://localhost:3112/api/profile', { method: 'POST', body: JSON.stringify(b) }); return [r.status, r.ok ? await r.json() : null]; };
+  const post = async (b) => { const r = await fetch('http://localhost:3112/api/profile', { method: 'POST', body: JSON.stringify({ ep: 2, ...b }) }); return [r.status, r.ok ? await r.json() : null]; };
   ok((await post({ initData: mk(7, 0, 'x:y'), profile: {} }))[0] === 401, 'forged -> 401');
   const [c1, j1] = await post({ initData: mk(55), profile: { name: 'Ali', coins: 1300, xp: 10, st: {} }, rev: 0 });
   ok(c1 === 200 && j1.created && j1.profile.coins === 1000, 'http create');
   const [, j2] = await post({ initData: mk(55), profile: { name: 'Dev2', coins: 1000, xp: 0, st: {} }, rev: 0 });
   ok(j2.profile.name === 'Ali' && j2.profile.coins === 1000, 'http second device gets server profile');
   srv.kill(); await new Promise(r => setTimeout(r, 1800));
-  const acc = require('../accounts')(DIR), u = { id: '7' };
+  const acc0 = require('../accounts')(DIR), u = { id: '7' }, acc = new Proxy(acc0, { get: (t, k) => k === 'sync' ? (a, b, c, d) => t.sync(a, b, c, d, 2) : t[k] });
   let r = acc.sync(u, { name: 'Мише', ava: 'g:2', coins: 1500, xp: 120, st: { duel: { g: 3, w: 2 } } }, 0);
   ok(r.created && r.rev === 1 && r.profile.coins === 1000, 'create from local');
   r = acc.sync(u, { name: 'Мише', ava: 'g:2', coins: 1700, xp: 150, st: { duel: { g: 4, w: 3 } } }, 1, 200);
